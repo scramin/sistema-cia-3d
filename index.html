@@ -9,7 +9,8 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Versão fixa: uma atualização automática da biblioteca não pode quebrar o gráfico -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
     
     <style>
         :root {
@@ -621,13 +622,14 @@ body { overflow-x: hidden; }
             <h2 style="border: none; text-align: center; margin-bottom: 15px; color: var(--accent);">Painel Restrito</h2>
             <div class="form-group" style="text-align: left;">
                 <label>E-mail de Acesso</label>
-                <input type="email" id="loginEmail" placeholder="seu-email@gmail.com">
+                <input type="email" id="loginEmail" placeholder="seu-email@gmail.com" autocomplete="username" onkeydown="if(event.key==='Enter')fazerLogin()">
             </div>
             <div class="form-group" style="text-align: left;">
                 <label>Senha</label>
-                <input type="password" id="loginSenha" placeholder="Sua senha">
+                <input type="password" id="loginSenha" placeholder="Sua senha" autocomplete="current-password" onkeydown="if(event.key==='Enter')fazerLogin()">
             </div>
-            <button class="btn-salvar" onclick="fazerLogin()" style="margin-top: 10px;">Entrar no Sistema</button>
+            <button class="btn-salvar" id="btnLogin" onclick="fazerLogin()" style="margin-top: 10px;">Entrar no Sistema</button>
+            <button onclick="esqueciSenha()" style="background:none; border:none; color:var(--info); font-size:13px; margin-top:12px; cursor:pointer; text-decoration:underline;">Esqueci minha senha</button>
             <p id="erroLogin" style="color: var(--danger); font-size: 12px; margin-top: 12px; display: none;"></p>
         </div>
     </div>
@@ -823,7 +825,7 @@ body { overflow-x: hidden; }
         <div id="tab-estoque" class="tab-content">
             <div class="layout-grid" style="margin-bottom: 20px;">
                 <div class="card">
-                    <h2>📦 Cadastrar Variante / Produto</h2>
+                    <h2 id="tituloVariante">📦 Cadastrar Variante / Produto</h2>
                     <div class="form-group">
                         <label>Nome Base do Produto</label>
                         <input type="text" id="estNome" placeholder="Ex: Dragão Articulado">
@@ -848,11 +850,12 @@ body { overflow-x: hidden; }
                             <input type="number" id="estPreco" step="0.01" placeholder="0.00">
                         </div>
                         <div class="form-group">
-                            <label>Qtd. Inicial Pronta</label>
+                            <label id="rotuloQtdVariante">Qtd. Inicial Pronta</label>
                             <input type="number" id="estQtd" value="1" min="0">
                         </div>
                     </div>
                     <button class="btn-salvar" id="btnSalvarVariante" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
+                    <button class="btn-cancelar" id="btnCancelarVariante" onclick="cancelarEdicaoVariante()">❌ Cancelar Edição</button>
                 </div>
 
                 <div class="card">
@@ -1025,6 +1028,8 @@ body { overflow-x: hidden; }
                     </div>
                 </div>
 
+                <div class="search-container"><input type="text" id="pesquisaCaixa" placeholder="🔍 Pesquisar descrição, categoria ou SKU..." oninput="renderizarCaixa()"></div>
+
                 <!-- Filtros combinados: Tipo de Movimento e Seletor de Mês -->
                 <div class="caixa-filtros" style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center;">
                     <div class="caixa-tipo-filtros" style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -1183,6 +1188,7 @@ body { overflow-x: hidden; }
             const senha = document.getElementById('loginSenha').value;
             const erroEl = document.getElementById('erroLogin');
             erroEl.style.display = 'none';
+            erroEl.style.color = 'var(--danger)';
 
             if (!email || !senha) {
                 erroEl.style.display = 'block';
@@ -1190,11 +1196,39 @@ body { overflow-x: hidden; }
                 return;
             }
 
+            const botao = document.getElementById('btnLogin');
+            if (botao.disabled) return;
+            botao.disabled = true; botao.innerHTML = '⏳ Entrando...';
             auth.signInWithEmailAndPassword(email, senha)
                 .catch((error) => {
                     erroEl.style.display = 'block';
-                    erroEl.innerText = "Erro ao entrar: " + error.message;
-                });
+                    erroEl.innerText = mensagemErroLogin(error);
+                })
+                .finally(() => { botao.disabled = false; botao.innerHTML = 'Entrar no Sistema'; });
+        }
+
+        function mensagemErroLogin(error) {
+            const msgs = {
+                'auth/invalid-email': 'E-mail em formato inválido.',
+                'auth/user-not-found': 'E-mail ou senha incorretos.',
+                'auth/wrong-password': 'E-mail ou senha incorretos.',
+                'auth/invalid-credential': 'E-mail ou senha incorretos.',
+                'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+                'auth/user-disabled': 'Esta conta foi desativada.',
+                'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos ou use "Esqueci minha senha".',
+                'auth/network-request-failed': 'Sem conexão com a internet.'
+            };
+            return msgs[error.code] || 'Erro ao entrar: ' + error.message;
+        }
+
+        function esqueciSenha() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const erroEl = document.getElementById('erroLogin');
+            erroEl.style.display = 'block';
+            if (!email) { erroEl.style.color = 'var(--danger)'; erroEl.innerText = 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'; return; }
+            auth.sendPasswordResetEmail(email)
+                .then(() => { erroEl.style.color = 'var(--success)'; erroEl.innerText = 'Se este e-mail tiver conta, chegará um link para criar nova senha. Confira também o spam.'; })
+                .catch(err => { erroEl.style.color = 'var(--danger)'; erroEl.innerText = mensagemErroLogin(err); });
         }
 
         function fazerLogout() {
@@ -1448,6 +1482,9 @@ body { overflow-x: hidden; }
             atualizarResumoTaxaCaixa();
         }
 
+        // Busca que ignora maiúsculas e acentos ("dragao" acha "Dragão").
+        function normalizar(txt) { return String(txt ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
         function formatarMoeda(valor) { return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 
         // Retorna a data civil local em YYYY-MM-DD, sem conversão para UTC.
@@ -1496,6 +1533,16 @@ body { overflow-x: hidden; }
             if (isNaN(preco) || preco < 0) { alert("Insira um preço de venda válido."); return; }
             if (isNaN(qtd) || qtd < 0) { alert("Insira uma quantidade inicial válida."); return; }
 
+            if (window.skuEditando) {
+                const sku = window.skuEditando;
+                if (!window.estoqueSalvo.some(i => i.sku === sku)) { alert('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
+                gravarComTrava('btnSalvarVariante', { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd }, () => {
+                    cancelarEdicaoVariante();
+                    alert(`Produto SKU ${sku} atualizado!`);
+                });
+                return;
+            }
+
             const sku = generateUniqueSKU();
             const novaVariante = {
                 sku: sku,
@@ -1515,6 +1562,34 @@ body { overflow-x: hidden; }
             });
         }
 
+        function editarVariante(sku) {
+            const item = window.estoqueSalvo.find(i => i.sku === sku); if (!item) return;
+            window.skuEditando = sku;
+            const sel = document.getElementById('estMaterial');
+            if (![...sel.options].some(o => o.value === item.material)) sel.add(new Option(item.material, item.material));
+            sel.value = item.material;
+            document.getElementById('estNome').value = item.nome;
+            document.getElementById('estCor').value = item.cor;
+            document.getElementById('estPreco').value = item.preco;
+            document.getElementById('estQtd').value = Number(item.stock) || 0;
+            document.getElementById('tituloVariante').textContent = `✏️ Editando SKU ${sku}`;
+            document.getElementById('rotuloQtdVariante').textContent = 'Estoque atual (contagem)';
+            document.getElementById('btnSalvarVariante').innerHTML = '🔄 Atualizar Produto';
+            document.getElementById('btnCancelarVariante').style.display = 'block';
+            document.getElementById('tituloVariante').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function cancelarEdicaoVariante() {
+            window.skuEditando = null;
+            ['estNome', 'estCor', 'estPreco'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('estQtd').value = '1';
+            document.getElementById('estMaterial').value = 'PLA';
+            document.getElementById('tituloVariante').textContent = '📦 Cadastrar Variante / Produto';
+            document.getElementById('rotuloQtdVariante').textContent = 'Qtd. Inicial Pronta';
+            document.getElementById('btnSalvarVariante').innerHTML = '➕ Adicionar ao Estoque (SKU Automático)';
+            document.getElementById('btnCancelarVariante').style.display = 'none';
+        }
+
         function ajustarEstoque(sku, delta) {
             const item = window.estoqueSalvo.find(i => i.sku === sku);
             if (!item) return;
@@ -1525,6 +1600,7 @@ body { overflow-x: hidden; }
 
         function excluirVariante(sku) {
             if (confirm(`Deseja excluir a variante SKU ${sku} do estoque?`)) {
+                if (window.skuEditando === sku) cancelarEdicaoVariante();
                 db.ref('estoque/' + sku).remove();
             }
         }
@@ -1534,10 +1610,10 @@ body { overflow-x: hidden; }
             if (!tb) return;
             tb.innerHTML = '';
 
-            const pesquisa = document.getElementById('pesquisaEstoque') ? document.getElementById('pesquisaEstoque').value.toLowerCase() : '';
+            const pesquisa = normalizar(document.getElementById('pesquisaEstoque')?.value);
             let lista = window.estoqueSalvo;
             if (pesquisa) {
-                lista = lista.filter(i => i.sku.toLowerCase().includes(pesquisa) || i.nome.toLowerCase().includes(pesquisa) || i.material.toLowerCase().includes(pesquisa) || i.cor.toLowerCase().includes(pesquisa));
+                lista = lista.filter(i => normalizar(`${i.sku} ${i.nome} ${i.material} ${i.cor}`).includes(pesquisa));
             }
 
             if (lista.length === 0) {
@@ -1557,6 +1633,7 @@ body { overflow-x: hidden; }
                         <td style="text-align:center;">
                             <button onclick="ajustarEstoque('${i.sku}', 1)" style="background:var(--success); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
                             <button onclick="ajustarEstoque('${i.sku}', -1)" style="background:var(--warning); color:#000; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">-</button>
+                            <button onclick="editarVariante('${i.sku}')" aria-label="Editar produto" style="background:var(--info); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">✏️</button>
                             <button onclick="excluirVariante('${i.sku}')" style="background:var(--danger); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer;">🗑️</button>
                         </td>
                     </tr>
@@ -1830,8 +1907,8 @@ body { overflow-x: hidden; }
         function renderizarOrcamentos() {
             const g = document.getElementById('gridOrcamentos'); 
             let orcs = window.orcamentosSalvos;
-            const b = document.getElementById('pesquisaGaleria') ? document.getElementById('pesquisaGaleria').value.toLowerCase() : "";
-            if (b) orcs = orcs.filter(o => o.nome.toLowerCase().includes(b));
+            const b = normalizar(document.getElementById('pesquisaGaleria')?.value);
+            if (b) orcs = orcs.filter(o => normalizar(`${o.nome} ${o.dados?.maquinaNome || ''}`).includes(b));
             g.innerHTML = '';
             if (orcs.length === 0) { g.innerHTML = '<div class="empty-state">Nenhum projeto encontrado.</div>'; return; }
 
@@ -1855,9 +1932,9 @@ body { overflow-x: hidden; }
             const valorTotal = parseFloat(o.dados?.valorFinalRaw) || 0;
             const valorUnitario = qtdLote > 0 ? (valorTotal / qtdLote) : valorTotal;
 
+            cancelarEdicaoVariante();
             document.getElementById('estNome').value = o.nome || '';
             document.getElementById('estPreco').value = valorUnitario > 0 ? valorUnitario.toFixed(2) : '';
-            document.getElementById('estQtd').value = '1';
             abrirAba('tab-estoque');
             document.getElementById('estNome').focus();
             alert('Produto enviado para o cadastro de estoque. Confira material, cor e quantidade e clique em Adicionar ao Estoque.');
@@ -2222,6 +2299,9 @@ body { overflow-x: hidden; }
             }
 
             let itensExibicao = [...itensPeriodo];
+            // A busca, como o filtro de tipo, muda só a lista: os totais seguem o período.
+            const busca = normalizar(document.getElementById('pesquisaCaixa')?.value);
+            if (busca) itensExibicao = itensExibicao.filter(t => normalizar(`${t.descricao} ${t.categoria} ${t.skuVenda || ''} ${t.formaPagamentoLabel || ''}`).includes(busca));
             if (window.filtroCaixaAtual !== 'todos') {
                 itensExibicao = itensExibicao.filter(t => t.tipo === window.filtroCaixaAtual);
             }
