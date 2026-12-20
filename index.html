@@ -18,8 +18,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-    <!-- Versão fixa: uma atualização automática da biblioteca não pode quebrar o gráfico -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
     
     <style>
         :root {
@@ -178,7 +176,14 @@
 
         #modalAnexo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; flex-direction:column; padding: 15px; box-sizing: border-box; }
         .modal-fundo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; padding:15px; box-sizing:border-box; }
-        .modal-caixa { background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
+        #avisos { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(68px + env(safe-area-inset-bottom)); z-index:10001; display:flex; flex-direction:column; gap:8px; width:min(92vw, 440px); pointer-events:none; }
+        .aviso { pointer-events:auto; background:#232323; border-left:6px solid var(--info); color:#fff; padding:12px 14px 12px 12px; border-radius:10px; box-shadow:0 10px 28px rgba(0,0,0,.6); font-size:14px; line-height:1.45; white-space:pre-line; cursor:pointer; animation:avisoEntra .25s ease; }
+        .aviso.sucesso { border-left-color:var(--success); }
+        .aviso.erro { border-left-color:var(--danger); background:#2a1a1a; }
+        .aviso.atencao { border-left-color:var(--warning); }
+        .aviso small { display:block; color:#999; font-size:11px; margin-top:4px; }
+        @keyframes avisoEntra { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+        .modal-caixa { max-height:90vh; overflow-y:auto; background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
         #vrBox > summary { cursor:pointer; list-style:none; font-size:17px; font-weight:bold; color:var(--accent); }
         #vrBox > summary::-webkit-details-marker { display:none; }
         .vr-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px; max-height:340px; overflow-y:auto; padding:2px; }
@@ -203,6 +208,16 @@
         .help-section h3 { color: var(--info); margin-top: 0; margin-bottom: 8px; font-size: 15px; }
         .formula-box { background: #2a2a2a; padding: 10px; font-family: monospace; border-left: 4px solid var(--accent); margin-top: 8px; border-radius: 0 4px 4px 0; color: #eee; font-size: 13px; overflow-x: auto;}
         
+        #btnMenu { position:fixed; left:12px; bottom:max(12px, env(safe-area-inset-bottom)); z-index:1001; display:none; background:var(--accent); color:#fff; border:none; border-radius:24px; padding:12px 16px; font-weight:bold; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.5); cursor:pointer; }
+        body { padding-bottom: 70px !important; }
+        .dica { background:#132132; border:1px solid #27527d; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:13px; color:#d6e8ff; line-height:1.55; }
+        .dica > summary { cursor:pointer; font-weight:bold; color:#8cc4ff; list-style:none; }
+        .dica > summary::-webkit-details-marker { display:none; }
+        .dica > summary::after { content:' ▾'; }
+        .dica[open] > summary::after { content:' ▴'; }
+        .dica ol, .dica ul { margin:8px 0 2px 18px; padding:0; }
+        .dica li { margin-bottom:4px; }
+        #carregandoDados { background:#1e1e1e; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; text-align:center; color:var(--text-muted); font-size:14px; }
         .status-nuvem { position: fixed; bottom: 8px; right: 8px; background: #333; color: #aaa; padding: 4px 8px; border-radius: 20px; font-size: 11px; display: flex; align-items: center; gap: 5px; z-index: 1000; box-shadow: 0 2px 4px rgba(0,0,0,0.5);}
         .led-online { width: 7px; height: 7px; background-color: var(--success); border-radius: 50%; display: inline-block; box-shadow: 0 0 4px var(--success);}
         .led-offline { width: 7px; height: 7px; background-color: var(--danger); border-radius: 50%; display: inline-block; box-shadow: 0 0 4px var(--danger);}
@@ -349,9 +364,10 @@ body { overflow-x: hidden; }
         margin-top: 3px;
     }
 
-    /* Todas as abas ficam visíveis de uma vez no celular. */
+    /* Todas as abas ficam visíveis de uma vez no celular. O menu rola junto com a página
+       (presas no topo, 9 abas tomariam um quarto da tela); o botão ☰ traz o menu de volta. */
     .tab-nav {
-        position: sticky;
+        position: static;
         top: 0;
         z-index: 100;
         display: grid;
@@ -676,7 +692,7 @@ body { overflow-x: hidden; }
         <div class="modal-caixa">
             <h3 style="color:var(--accent); margin-top:0; font-size:16px;">💰 Registrar pagamento</h3>
             <p id="pagInfo" style="color:var(--text-muted); font-size:13px;"></p>
-            <div class="form-group"><label for="pagValor">Valor recebido (R$)</label><input type="number" id="pagValor" step="0.01" min="0" oninput="atualizarResumoPagamento()"></div>
+            <div class="form-group"><label for="pagValor">Valor recebido (R$)</label><input type="number" inputmode="decimal" id="pagValor" step="0.01" min="0" oninput="atualizarResumoPagamento()"></div>
             <div class="form-row">
                 <div class="form-group"><label for="pagForma">Forma</label><select id="pagForma" onchange="atualizarResumoPagamento()"></select></div>
                 <div class="form-group"><label for="pagData">Data</label><input type="date" id="pagData"></div>
@@ -693,7 +709,7 @@ body { overflow-x: hidden; }
             <h3 style="color:var(--accent); margin-top:0; font-size:16px;">🧵 Registrar uso de filamento</h3>
             <p id="consumoInfo" style="color:var(--text-muted); font-size:13px;"></p>
             <div class="form-group"><label for="consumoRolo">Rolo usado</label><select id="consumoRolo"></select></div>
-            <div class="form-group"><label for="consumoGramas">Gramas usadas</label><input type="number" id="consumoGramas" min="0" step="1"></div>
+            <div class="form-group"><label for="consumoGramas">Gramas usadas</label><input type="number" inputmode="numeric" id="consumoGramas" min="0" step="1"></div>
             <div class="checkbox-group" id="consumoFilaBox"><input type="checkbox" id="consumoRemoverFila" checked><label for="consumoRemoverFila" style="margin:0; font-size:13px; color:var(--text-main);">Tirar este item da Fila</label></div>
             <button class="btn-salvar" id="btnConfirmarConsumo" onclick="confirmarConsumo()">✅ Confirmar</button>
             <button class="btn-cancelar" style="display:block;" onclick="fecharConsumo()">Cancelar</button>
@@ -743,6 +759,8 @@ body { overflow-x: hidden; }
             <p>Sistema Integrado de Gestão</p>
         </div>
 
+        <div id="carregandoDados">⏳ Carregando seus dados da nuvem...</div>
+
         <div id="avisoBackup" style="display:none; background:#10233a; border:1px solid var(--info); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13px; align-items:center; gap:10px; flex-wrap:wrap;">
             <span id="textoAvisoBackup" style="flex:1; min-width:180px;"></span>
             <button class="btn-backup import" style="flex:none;" onclick="exportarBackup()">💾 Fazer backup agora</button>
@@ -764,6 +782,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA 1: Calculadora -->
         <div id="tab-orcamento" class="tab-content layout-grid" style="display: grid;">
+            <details class="dica" data-dica="tab-orcamento" style="grid-column:1 / -1; margin-bottom:0;"><summary>💡 Como funciona: Nova Peça: calcule o preço de uma impressão</summary><ol><li>Dê um nome (ex: "Dragão - Ana") e, se quiser, uma foto.</li><li>No programa fatiador (Cura, Orca, Bambu...), copie o <strong>peso em gramas</strong> e o <strong>tempo de impressão</strong> e coloque aqui.</li><li>Escolha o <strong>multiplicador</strong> pelo tipo de acabamento. O quadro "Resumo" mostra na hora o preço, o lucro e se vale a pena (viabilidade).</li><li>Para várias peças iguais, use "Qtd. Lote" e, se quiser, um desconto de atacado.</li><li>Toque em <strong>💾 Salvar na Nuvem</strong>: o orçamento vai para a Galeria.</li></ol></details>
             <div class="card">
                 <h2>1. Dados do Projeto</h2>
                 <div class="form-group">
@@ -782,7 +801,7 @@ body { overflow-x: hidden; }
                 <div class="form-row">
                     <div class="form-group">
                         <label>Filamento (R$/kg)</label>
-                        <input type="number" id="precoFilamento" value="100.00" step="0.10" oninput="calcular()">
+                        <input type="number" inputmode="decimal" id="precoFilamento" value="100.00" step="0.10" oninput="calcular()">
                     </div>
                     <div class="form-group">
                         <label style="display: flex; justify-content: space-between;">
@@ -796,17 +815,17 @@ body { overflow-x: hidden; }
                 <h2>3. Fatiamento</h2>
                 <div class="form-group">
                     <label>Peso Fatiado (Gramas) - Unit.</label>
-                    <input type="number" id="peso" placeholder="Ex: 320" oninput="calcular()">
+                    <input type="number" inputmode="numeric" id="peso" placeholder="Ex: 320" oninput="calcular()">
                 </div>
                 
                 <div class="form-row">
                     <div class="form-group">
                         <label>Tempo (Horas)</label>
-                        <input type="number" id="horas" placeholder="Ex: 16" value="0" min="0" oninput="calcular()">
+                        <input type="number" inputmode="numeric" id="horas" placeholder="Ex: 16" value="0" min="0" oninput="calcular()">
                     </div>
                     <div class="form-group">
                         <label>Tempo (Minutos)</label>
-                        <input type="number" id="minutos" placeholder="Ex: 30" value="0" min="0" max="59" oninput="calcular()">
+                        <input type="number" inputmode="numeric" id="minutos" placeholder="Ex: 30" value="0" min="0" max="59" oninput="calcular()">
                     </div>
                 </div>
 
@@ -824,11 +843,11 @@ body { overflow-x: hidden; }
                 <div class="form-row" style="background-color: #2a2a2a; padding: 12px; border-radius: 8px; border: 1px solid var(--accent); margin-bottom: 12px;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label style="color: var(--accent); font-weight: bold;">Qtd. Lote</label>
-                        <input type="number" id="qtdLote" value="1" min="1" oninput="calcular()" style="background-color: #1e1e1e;">
+                        <input type="number" inputmode="numeric" id="qtdLote" value="1" min="1" oninput="calcular()" style="background-color: #1e1e1e;">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label style="color: var(--accent); font-weight: bold;">Desc. Atacado (%)</label>
-                        <input type="number" id="descontoLote" value="0" min="0" max="100" oninput="calcular()" style="background-color: #1e1e1e;">
+                        <input type="number" inputmode="numeric" id="descontoLote" value="0" min="0" max="100" oninput="calcular()" style="background-color: #1e1e1e;">
                     </div>
                 </div>
 
@@ -839,7 +858,7 @@ body { overflow-x: hidden; }
                 </div>
                 <div class="form-group">
                     <label>Taxas Extras (Design, etc) - R$</label>
-                    <input type="number" id="taxaExtra" placeholder="Ex: 57.00" value="0" oninput="calcular()">
+                    <input type="number" inputmode="decimal" id="taxaExtra" placeholder="Ex: 57.00" value="0" oninput="calcular()">
                 </div>
             </div>
 
@@ -869,6 +888,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA 2: Galeria -->
         <div id="tab-galeria" class="tab-content">
+            <details class="dica" data-dica="tab-galeria"><summary>💡 Como funciona: Galeria: seus orçamentos salvos</summary><ol><li><strong>+ Fila</strong>: manda a peça para a fila de impressão (o número ao lado é a quantidade de peças).</li><li><strong>📦 Enviar ao Estoque</strong>: cadastra a peça como produto pronto para vender, já com preço e custo.</li><li><strong>✏️ Editar</strong> reabre o cálculo; <strong>🗑️</strong> apaga.</li><li>Use a busca para achar pelo nome ou pela impressora.</li></ol></details>
             <div class="header-galeria">
                 <h2>📋 Galeria de Projetos</h2>
                 <div class="backup-controls">
@@ -883,6 +903,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA 3: Estoque com Variantes e SKU de 4 Dígitos (Sincronizado na Nuvem) -->
         <div id="tab-estoque" class="tab-content">
+            <details class="dica" data-dica="tab-estoque"><summary>💡 Como funciona: Estoque: produtos prontos e filamento</summary><ol><li>Cada produto recebe um <strong>código (SKU) de 4 dígitos</strong>. As vendas pelo Caixa descontam o estoque sozinhas.</li><li><strong>+ / −</strong> ajustam a quantidade; <strong>✏️</strong> corrige nome, preço, <strong>custo</strong> e a contagem.</li><li>Em <strong>Filamentos</strong>, cadastre seus rolos: ao terminar uma impressão (✅ na Fila), o sistema desconta o que foi gasto e avisa quando estiver acabando.</li><li>O <strong>Ranking</strong> mostra o que mais vende e mais lucra, e sugere o que produzir.</li></ol></details>
             <div class="layout-grid" style="margin-bottom: 20px;">
                 <div class="card">
                     <h2 id="tituloVariante">📦 Cadastrar Variante / Produto</h2>
@@ -904,15 +925,15 @@ body { overflow-x: hidden; }
                     <div class="form-row">
                         <div class="form-group">
                             <label>Preço de Venda (R$)</label>
-                            <input type="number" id="estPreco" step="0.01" placeholder="0.00">
+                            <input type="number" inputmode="decimal" id="estPreco" step="0.01" placeholder="0.00">
                         </div>
                         <div class="form-group">
                             <label>Custo de Produção (R$/un.)</label>
-                            <input type="number" id="estCusto" step="0.01" min="0" placeholder="Opcional">
+                            <input type="number" inputmode="decimal" id="estCusto" step="0.01" min="0" placeholder="Opcional">
                         </div>
                         <div class="form-group">
                             <label id="rotuloQtdVariante">Qtd. Inicial Pronta</label>
-                            <input type="number" id="estQtd" value="1" min="0">
+                            <input type="number" inputmode="numeric" id="estQtd" value="1" min="0">
                         </div>
                     </div>
                     <button class="btn-salvar" id="btnSalvarVariante" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
@@ -962,12 +983,12 @@ body { overflow-x: hidden; }
                         <select id="rolMaterial"></select>
                     </div>
                     <div class="form-group"><label for="rolCor">Cor</label><input type="text" id="rolCor" placeholder="Ex: Preto"></div>
-                    <div class="form-group"><label for="rolPeso">Peso do rolo (g)</label><input type="number" id="rolPeso" value="1000" min="1" step="1"></div>
+                    <div class="form-group"><label for="rolPeso">Peso do rolo (g)</label><input type="number" inputmode="numeric" id="rolPeso" value="1000" min="1" step="1"></div>
                 </div>
                 <div class="form-row">
-                    <div class="form-group" id="grupoRolRestante" style="display:none;"><label for="rolRestante">Restante (g)</label><input type="number" id="rolRestante" min="0" step="1"></div>
-                    <div class="form-group"><label for="rolPreco">Preço pago (R$)</label><input type="number" id="rolPreco" min="0" step="0.01" placeholder="Opcional"></div>
-                    <div class="form-group"><label for="rolMinimo">Avisar abaixo de (g)</label><input type="number" id="rolMinimo" value="150" min="0" step="1"></div>
+                    <div class="form-group" id="grupoRolRestante" style="display:none;"><label for="rolRestante">Restante (g)</label><input type="number" inputmode="numeric" id="rolRestante" min="0" step="1"></div>
+                    <div class="form-group"><label for="rolPreco">Preço pago (R$)</label><input type="number" inputmode="decimal" id="rolPreco" min="0" step="0.01" placeholder="Opcional"></div>
+                    <div class="form-group"><label for="rolMinimo">Avisar abaixo de (g)</label><input type="number" inputmode="numeric" id="rolMinimo" value="150" min="0" step="1"></div>
                 </div>
                 <button class="btn-salvar" id="btnSalvarRolo" onclick="salvarRolo()">➕ Adicionar rolo</button>
                 <button class="btn-cancelar" id="btnCancelarRolo" onclick="cancelarEdicaoRolo()">❌ Cancelar Edição</button>
@@ -1014,6 +1035,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA 4: Fila de Impressão -->
         <div id="tab-fila" class="tab-content">
+            <details class="dica" data-dica="tab-fila"><summary>💡 Como funciona: Fila: o que vai ser impresso</summary><ol><li>As peças ficam separadas por impressora, com a previsão de término.</li><li>Toque em <strong>▶️</strong> quando começar a imprimir e em <strong>✅</strong> quando terminar (desconta o filamento).</li><li>Preencha o nome e o WhatsApp do cliente para <strong>gerar o PDF</strong>, <strong>enviar o orçamento no WhatsApp</strong> ou <strong>criar uma encomenda</strong>.</li></ol></details>
             <div class="card">
                 <h2>Filas de Impressão</h2>
                 <p style="color: var(--text-muted); margin-bottom: 12px; font-size: 13px;">Organizadas automaticamente por máquina. Toque em ▶️ ao começar uma impressão para ver a previsão de término.</p>
@@ -1038,6 +1060,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA 5: Fluxo de Caixa (Com Integração de Vendas por SKU) -->
         <div id="tab-caixa" class="tab-content">
+            <details class="dica" data-dica="tab-caixa"><summary>💡 Como funciona: Caixa: dinheiro que entra e sai</summary><ol><li><strong>🛒 Venda rápida</strong> (no topo): para a feira ou o balcão. Toque nos produtos, escolha o pagamento e finalize; o estoque baixa sozinho. Errou? Use ↩️ Desfazer.</li><li><strong>Nova Movimentação</strong>: lance outras entradas e as <strong>saídas</strong> (filamento, peças, ferramentas).</li><li>Os quadros coloridos mostram o total do mês. Use os filtros para ver um mês ou um dia.</li><li><strong>📥 Excel</strong> baixa tudo em planilha.</li></ol></details>
             <details id="vrBox" class="card" style="margin-bottom:20px;" open>
                 <summary>🛒 Venda rápida (feira / balcão) <span style="font-size:12px; color:var(--text-muted); font-weight:normal;">— toque para abrir ou fechar</span></summary>
                 <div id="vrResumoDia" style="background:#181818; border:1px solid var(--border); border-radius:8px; padding:10px; margin:12px 0; font-size:13px;"></div>
@@ -1047,14 +1070,14 @@ body { overflow-x: hidden; }
                         <div class="vr-grid" id="vrProdutos"></div>
                         <div class="form-row" style="margin-top:10px;">
                             <div class="form-group" style="flex:2;"><label for="vrAvulsoNome">Item sem SKU</label><input type="text" id="vrAvulsoNome" placeholder="Ex: Chaveiro avulso"></div>
-                            <div class="form-group"><label for="vrAvulsoValor">Valor (R$)</label><input type="number" id="vrAvulsoValor" step="0.01" min="0"></div>
+                            <div class="form-group"><label for="vrAvulsoValor">Valor (R$)</label><input type="number" inputmode="decimal" id="vrAvulsoValor" step="0.01" min="0"></div>
                         </div>
                         <button class="btn-backup" onclick="adicionarAvulso()" style="width:100%;">➕ Adicionar item sem SKU</button>
                     </div>
                     <div>
                         <div id="vrCarrinho"></div>
                         <div class="form-row" style="margin-top:10px;">
-                            <div class="form-group"><label for="vrDesconto">Desconto (R$)</label><input type="number" id="vrDesconto" step="0.01" min="0" value="0" oninput="renderizarCarrinho()"></div>
+                            <div class="form-group"><label for="vrDesconto">Desconto (R$)</label><input type="number" inputmode="decimal" id="vrDesconto" step="0.01" min="0" value="0" oninput="renderizarCarrinho()"></div>
                             <div class="form-group"><label for="vrForma">Pagamento</label><select id="vrForma" onchange="renderizarCarrinho()"></select></div>
                         </div>
                         <div class="form-group"><label for="vrLocal">Local da venda</label><input type="text" id="vrLocal" value="Feira" onchange="lembrarLocalVenda()"></div>
@@ -1110,14 +1133,14 @@ body { overflow-x: hidden; }
                         </div>
                         <div class="form-group" style="max-width: 120px;">
                             <label>Qtd. Vendida</label>
-                            <input type="number" id="vendaQtd" value="1" min="1" oninput="calcularTotalVendaSKU()">
+                            <input type="number" inputmode="numeric" id="vendaQtd" value="1" min="1" oninput="calcularTotalVendaSKU()">
                         </div>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group" style="flex: 2;"><label>Descrição</label><input type="text" id="caixaDesc" placeholder="Ex: Venda Lote Pateta"></div>
-                    <div class="form-group"><label>Valor Total / Bruto (R$)</label><input type="number" id="caixaValor" step="0.01" placeholder="0.00" oninput="atualizarResumoTaxaCaixa()"></div>
+                    <div class="form-group"><label>Valor Total / Bruto (R$)</label><input type="number" inputmode="decimal" id="caixaValor" step="0.01" placeholder="0.00" oninput="atualizarResumoTaxaCaixa()"></div>
                 </div>
 
                 <div class="form-row">
@@ -1187,6 +1210,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA: Encomendas -->
         <div id="tab-encomendas" class="tab-content">
+            <details class="dica" data-dica="tab-encomendas"><summary>💡 Como funciona: Encomendas: pedidos do orçamento até a entrega</summary><ol><li>Crie aqui ou pelo botão <strong>🤝 Criar encomenda</strong> da Fila. Cliente novo é cadastrado sozinho.</li><li>Mude a <strong>etapa</strong> no seletor de cada encomenda (Orçado → Aprovado → Imprimindo → Pintura → Pronto → Entregue).</li><li><strong>💰</strong> registra o sinal ou o restante: o valor entra no Caixa sozinho, já descontando a taxa da maquininha.</li><li><strong>📲</strong> abre o WhatsApp do cliente com a mensagem pronta para a etapa.</li><li>Bordas vermelhas = atrasadas; amarelas = prazo em até 2 dias.</li></ol></details>
             <div class="caixa-resumo-grid">
                 <div class="caixa-card"><h3>Em andamento</h3><div class="valor valor-saldo" id="encAndamento">0</div></div>
                 <div class="caixa-card"><h3>A receber</h3><div class="valor valor-entrada" id="encReceber">R$ 0,00</div></div>
@@ -1203,7 +1227,7 @@ body { overflow-x: hidden; }
                 <datalist id="listaClientesNomes"></datalist>
                 <div class="form-group"><label for="encDesc">O que foi encomendado</label><input type="text" id="encDesc" placeholder="Ex: 2x Dragão articulado pintado"></div>
                 <div class="form-row">
-                    <div class="form-group"><label for="encValor">Valor total (R$)</label><input type="number" id="encValor" step="0.01" min="0" placeholder="0.00"></div>
+                    <div class="form-group"><label for="encValor">Valor total (R$)</label><input type="number" inputmode="decimal" id="encValor" step="0.01" min="0" placeholder="0.00"></div>
                     <div class="form-group"><label for="encPrazo">Prazo de entrega</label><input type="date" id="encPrazo"></div>
                     <div class="form-group"><label for="encEntrega">Entrega</label>
                         <select id="encEntrega"><option>Retirada</option><option>Retirada na feira</option><option>Entrega</option><option>Correios</option></select>
@@ -1232,6 +1256,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA: Clientes -->
         <div id="tab-clientes" class="tab-content">
+            <details class="dica" data-dica="tab-clientes"><summary>💡 Como funciona: Clientes: seus contatos</summary><ol><li>Os clientes são cadastrados automaticamente quando você cria uma encomenda.</li><li>Toque no WhatsApp ou no Instagram para abrir a conversa ou o perfil.</li><li><strong>🤝 Encomenda</strong> abre uma nova encomenda já preenchida para o cliente.</li></ol></details>
             <div class="card" style="margin-bottom:20px;" id="cardFormCliente">
                 <h2 id="tituloCliente">👥 Novo Cliente</h2>
                 <div class="form-row">
@@ -1253,6 +1278,7 @@ body { overflow-x: hidden; }
 
         <!-- ABA: Configurações -->
         <div id="tab-config" class="tab-content">
+            <details class="dica" data-dica="tab-config"><summary>💡 Como funciona: Ajustes: deixe o sistema do seu jeito</summary><ol><li><strong>Impressoras</strong>: o custo por hora entra no preço das peças.</li><li><strong>Taxas do Mercado Pago</strong>: confira no app da maquininha e atualize quando mudar.</li><li><strong>Precificação</strong>: multiplicadores, faixas de viabilidade e o sinal das encomendas.</li><li><strong>Estoque e materiais</strong>: lista de filamentos e quando avisar que um produto está acabando.</li></ol></details>
             <div class="layout-grid">
                 <div class="card">
                     <h2>🖨️ Impressoras</h2>
@@ -1263,9 +1289,9 @@ body { overflow-x: hidden; }
                 <div class="card">
                     <h2>💳 Taxas do Mercado Pago</h2>
                     <p style="color:var(--text-muted); font-size:13px; margin-top:0;">Valem para novas vendas. Confira os percentuais no seu aplicativo do Mercado Pago.</p>
-                    <div class="form-group"><label for="taxa_mp_pix">Pix (%)</label><input type="number" id="taxa_mp_pix" step="0.01" min="0" max="100"></div>
-                    <div class="form-group"><label for="taxa_mp_debito">Débito (%)</label><input type="number" id="taxa_mp_debito" step="0.01" min="0" max="100"></div>
-                    <div class="form-group"><label for="taxa_mp_credito">Crédito à vista (%)</label><input type="number" id="taxa_mp_credito" step="0.01" min="0" max="100"></div>
+                    <div class="form-group"><label for="taxa_mp_pix">Pix (%)</label><input type="number" inputmode="decimal" id="taxa_mp_pix" step="0.01" min="0" max="100"></div>
+                    <div class="form-group"><label for="taxa_mp_debito">Débito (%)</label><input type="number" inputmode="decimal" id="taxa_mp_debito" step="0.01" min="0" max="100"></div>
+                    <div class="form-group"><label for="taxa_mp_credito">Crédito à vista (%)</label><input type="number" inputmode="decimal" id="taxa_mp_credito" step="0.01" min="0" max="100"></div>
                     <button class="btn-salvar" id="btnSalvarTaxas" onclick="salvarTaxas()">💾 Salvar taxas</button>
                 </div>
             </div>
@@ -1276,16 +1302,16 @@ body { overflow-x: hidden; }
                     <div id="listaMultiplicadores"></div>
                     <button class="btn-backup" onclick="adicionarLinhaMultiplicador()" style="width:100%; margin-bottom:15px;">➕ Adicionar multiplicador</button>
                     <div class="form-row">
-                        <div class="form-group"><label for="cfgViaBaixa">🔴 Baixa abaixo de (R$/h)</label><input type="number" id="cfgViaBaixa" step="0.10" min="0"></div>
-                        <div class="form-group"><label for="cfgViaAlta">🟢 Alta acima de (R$/h)</label><input type="number" id="cfgViaAlta" step="0.10" min="0"></div>
+                        <div class="form-group"><label for="cfgViaBaixa">🔴 Baixa abaixo de (R$/h)</label><input type="number" inputmode="decimal" id="cfgViaBaixa" step="0.10" min="0"></div>
+                        <div class="form-group"><label for="cfgViaAlta">🟢 Alta acima de (R$/h)</label><input type="number" inputmode="decimal" id="cfgViaAlta" step="0.10" min="0"></div>
                     </div>
-                    <div class="form-group"><label for="cfgSinal">Sinal sugerido nas encomendas (%)</label><input type="number" id="cfgSinal" step="1" min="0" max="100"></div>
+                    <div class="form-group"><label for="cfgSinal">Sinal sugerido nas encomendas (%)</label><input type="number" inputmode="numeric" id="cfgSinal" step="1" min="0" max="100"></div>
                     <button class="btn-salvar" id="btnSalvarPrecificacao" onclick="salvarPrecificacao()">💾 Salvar precificação</button>
                 </div>
                 <div class="card">
                     <h2>📦 Estoque e materiais</h2>
                     <div class="form-group"><label for="cfgMateriais">Materiais (separados por vírgula)</label><input type="text" id="cfgMateriais" placeholder="PLA, PETG, Silk"></div>
-                    <div class="form-group"><label for="cfgEstoqueMinimo">Avisar quando um produto tiver até (un.)</label><input type="number" id="cfgEstoqueMinimo" min="0" step="1"></div>
+                    <div class="form-group"><label for="cfgEstoqueMinimo">Avisar quando um produto tiver até (un.)</label><input type="number" inputmode="numeric" id="cfgEstoqueMinimo" min="0" step="1"></div>
                     <button class="btn-salvar" id="btnSalvarEstoqueCfg" onclick="salvarConfigEstoque()">💾 Salvar</button>
                 </div>
             </div>
@@ -1300,8 +1326,29 @@ body { overflow-x: hidden; }
         <!-- ABA 6: Ajuda -->
         <div id="tab-ajuda" class="tab-content">
             <div class="card">
-                <h2>Guia e Fórmulas</h2>
-                <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 13px;">Referência matemática do sistema de precificação CiA Collectibles 3D.</p>
+                <h2>📖 Guia do sistema</h2>
+                <div class="help-section">
+                    <h3>🚀 Primeiros passos (na ordem)</h3>
+                    <ol style="color:var(--text-main); font-size:13px; margin:5px 0 0 18px; line-height:1.6; padding:0;">
+                        <li><strong>Ajustes</strong>: cadastre suas impressoras (custo por hora) e confira as taxas da maquininha.</li>
+                        <li><strong>Estoque → Filamentos</strong>: cadastre os rolos que você tem.</li>
+                        <li><strong>Nova Peça</strong>: calcule o preço de uma peça e salve.</li>
+                        <li><strong>Galeria</strong>: mande a peça para a <strong>Fila</strong> (para imprimir) ou para o <strong>Estoque</strong> (para vender pronta).</li>
+                        <li><strong>Encomendas</strong>: acompanhe pedidos de clientes, sinal e entrega.</li>
+                        <li><strong>Caixa</strong>: use a <strong>Venda rápida</strong> na feira e lance as despesas.</li>
+                    </ol>
+                </div>
+                <div class="help-section">
+                    <h3>❓ Dúvidas comuns</h3>
+                    <ul style="color:var(--text-main); font-size:13px; margin:5px 0 0 18px; line-height:1.6; padding:0;">
+                        <li><strong>Instalar no celular:</strong> no menu do navegador, toque em "Instalar app" (Android) ou Compartilhar → "Adicionar à Tela de Início" (iPhone).</li>
+                        <li><strong>Sem internet:</strong> o sistema guarda o que você salvar e envia quando a conexão voltar. Não feche o app até aparecer "Nuvem Sincronizada" no canto da tela.</li>
+                        <li><strong>Backup:</strong> em Galeria → "Backup Offline". Faça pelo menos uma vez por semana (o sistema lembra você).</li>
+                        <li><strong>Avisos:</strong> as mensagens aparecem embaixo da tela e somem sozinhas. Toque nelas para fechar antes.</li>
+                        <li><strong>💡 Dicas:</strong> cada aba tem um quadro azul "Como funciona". Fechou e quer ver de novo? Toque nele.</li>
+                    </ul>
+                </div>
+                <p style="color: var(--text-muted); margin: 20px 0 12px; font-size: 13px;">Fórmulas usadas no cálculo de preço:</p>
 
                 <div class="help-section">
                     <h3>1. Custo do Material</h3>
@@ -1477,7 +1524,7 @@ body { overflow-x: hidden; }
 
             if (user) {
                 if (EMAILS_PERMITIDOS.length > 0 && !EMAILS_PERMITIDOS.includes(user.email)) {
-                    alert("Acesso negado: E-mail não autorizado.");
+                    avisar("Acesso negado: E-mail não autorizado.");
                     auth.signOut();
                     return;
                 }
@@ -1489,6 +1536,17 @@ body { overflow-x: hidden; }
                 mainContainer.style.display = 'none';
             }
         });
+
+        // Some quando orçamentos, caixa e estoque chegarem da nuvem pela primeira vez.
+        const dadosCarregados = new Set();
+        function marcarCarregado(nome) {
+            dadosCarregados.add(nome);
+            if (['orcamentos', 'caixa', 'estoque'].every(n => dadosCarregados.has(n))) document.getElementById('carregandoDados').style.display = 'none';
+        }
+        setTimeout(() => {
+            const el = document.getElementById('carregandoDados');
+            if (el.style.display !== 'none') el.innerHTML = '⏳ Ainda carregando... Confira a internet. Se não houver conexão, os dados aparecem quando ela voltar.';
+        }, 12000);
 
         function iniciarOuvintesFirebase() {
             db.ref('impressoras').on('value', snap => {
@@ -1508,6 +1566,7 @@ body { overflow-x: hidden; }
             });
 
             db.ref('orcamentos').on('value', snap => {
+                marcarCarregado('orcamentos');
                 const data = snap.val();
                 window.orcamentosSalvos = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarOrcamentos();
@@ -1516,6 +1575,7 @@ body { overflow-x: hidden; }
             });
 
             db.ref('caixa').on('value', snap => {
+                marcarCarregado('caixa');
                 const data = snap.val();
                 window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarCaixa();
@@ -1560,6 +1620,7 @@ body { overflow-x: hidden; }
             });
 
             db.ref('estoque').on('value', snap => {
+                marcarCarregado('estoque');
                 const data = snap.val();
                 window.estoqueSalvo = data ? Object.values(data) : [];
                 renderizarEstoque();
@@ -1581,15 +1642,15 @@ body { overflow-x: hidden; }
             if (botao.disabled) return;
             const envio = db.ref().update(updates);
             if (!window.nuvemConectada) {
-                envio.catch(err => alert('Erro ao salvar: ' + err.message));
+                envio.catch(err => avisar('Erro ao salvar: ' + err.message));
                 aoConcluir();
-                alert('Você está sem internet. Será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
+                avisar('Você está sem internet. Será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
                 return;
             }
             const texto = botao.innerHTML;
             botao.disabled = true; botao.innerHTML = '⏳ Salvando...';
             const liberar = () => { botao.disabled = false; botao.innerHTML = texto; };
-            envio.then(() => { liberar(); aoConcluir(); }, err => { liberar(); alert('Erro ao salvar: ' + err.message); });
+            envio.then(() => { liberar(); aoConcluir(); }, err => { liberar(); avisar('Erro ao salvar: ' + err.message); });
         }
 
         // --- FOTOS E COMPROVANTES ---
@@ -1630,12 +1691,12 @@ body { overflow-x: hidden; }
                 if (campo.files[0] === file) guardar(dados);
             } catch (_) {
                 if (campo.files[0] === file) campo.value = '';
-                alert('Não foi possível ler esta foto. Use uma imagem JPG ou PNG.');
+                avisar('Não foi possível ler esta foto. Use uma imagem JPG ou PNG.');
             } finally { window.fotosProcessando--; }
         }
 
         function fotoAindaProcessando() {
-            if (window.fotosProcessando > 0) { alert('A foto ainda está sendo preparada. Tente de novo em um instante.'); return true; }
+            if (window.fotosProcessando > 0) { avisar('A foto ainda está sendo preparada. Tente de novo em um instante.'); return true; }
             return false;
         }
 
@@ -1676,7 +1737,7 @@ body { overflow-x: hidden; }
 
         async function otimizarFotos() {
             if (window.otimizandoFotos) return;
-            if (!window.nuvemConectada) { alert('Conecte-se à internet para otimizar as fotos.'); return; }
+            if (!window.nuvemConectada) { avisar('Conecte-se à internet para otimizar as fotos.'); return; }
             const pendentes = listarFotosAntigas();
             if (!confirm(`Otimizar ${pendentes.length} foto(s)?\n\nAntes, recarregue o sistema nos outros aparelhos que você usa: a versão antiga não mostra fotos otimizadas.\n\nUm backup completo será baixado primeiro.`)) return;
             if (!await exportarBackup()) return;
@@ -1697,7 +1758,7 @@ body { overflow-x: hidden; }
             } catch (err) { erro = err; }
             window.otimizandoFotos = false; botao.disabled = false;
             atualizarStatusFotos();
-            alert(erro ? `Parou em ${feitas} de ${pendentes.length}: ${erro.message}\n\nNenhuma foto foi perdida. Você pode tentar de novo.` : `${feitas} foto(s) otimizada(s) com sucesso!`);
+            avisar(erro ? `Parou em ${feitas} de ${pendentes.length}: ${erro.message}\n\nNenhuma foto foi perdida. Você pode tentar de novo.` : `${feitas} foto(s) otimizada(s) com sucesso!`);
         }
 
         // --- CONFIGURAÇÕES ---
@@ -1705,7 +1766,7 @@ body { overflow-x: hidden; }
             document.getElementById('listaImpressoras').innerHTML = window.impressoras.map(i => `
                 <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
                     <input type="text" id="impNome-${i.id}" value="${esc(i.nome)}" aria-label="Nome da impressora" style="flex:2; min-width:0;">
-                    <input type="number" id="impValor-${i.id}" value="${i.valor}" step="0.01" min="0" aria-label="Custo por hora em reais" title="R$ por hora" style="flex:1; min-width:0;">
+                    <input type="number" inputmode="decimal" id="impValor-${i.id}" value="${i.valor}" step="0.01" min="0" aria-label="Custo por hora em reais" title="R$ por hora" style="flex:1; min-width:0;">
                     <button class="btn-doc" onclick="salvarImpressora(${i.id})" aria-label="Salvar impressora">💾</button>
                     <button class="btn-remove-fila" onclick="excluirImpressora(${i.id})" aria-label="Excluir impressora">X</button>
                 </div>`).join('');
@@ -1714,15 +1775,15 @@ body { overflow-x: hidden; }
         function salvarImpressora(id) {
             const nome = document.getElementById('impNome-' + id).value.trim();
             const valor = parseFloat(document.getElementById('impValor-' + id).value);
-            if (!nome || isNaN(valor) || valor < 0) { alert('Informe o nome e um custo por hora válido.'); return; }
-            db.ref('impressoras/' + id).update({ nome, valor }).then(() => alert('Impressora atualizada!')).catch(err => alert('Erro ao salvar: ' + err.message));
+            if (!nome || isNaN(valor) || valor < 0) { avisar('Informe o nome e um custo por hora válido.'); return; }
+            db.ref('impressoras/' + id).update({ nome, valor }).then(() => avisar('Impressora atualizada!')).catch(err => avisar('Erro ao salvar: ' + err.message));
         }
 
         function excluirImpressora(id) {
             const imp = window.impressoras.find(i => i.id === id); if (!imp) return;
-            if (window.impressoras.length === 1) { alert('É preciso manter pelo menos uma impressora.'); return; }
+            if (window.impressoras.length === 1) { avisar('É preciso manter pelo menos uma impressora.'); return; }
             if (confirm(`Excluir a impressora "${imp.nome}"? Os orçamentos já salvos continuam iguais.`)) {
-                db.ref('impressoras/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+                db.ref('impressoras/' + id).remove().catch(err => avisar('Erro ao excluir: ' + err.message));
             }
         }
 
@@ -1776,7 +1837,7 @@ body { overflow-x: hidden; }
             const linha = document.createElement('div');
             linha.className = 'linha-mult';
             linha.style.cssText = 'display:flex; gap:6px; align-items:center; margin-bottom:10px;';
-            linha.innerHTML = `<input type="number" class="mult-valor" value="${m.valor}" step="0.1" min="0" aria-label="Multiplicador" title="Multiplicador" style="flex:1; min-width:0;">
+            linha.innerHTML = `<input type="number" inputmode="decimal" class="mult-valor" value="${m.valor}" step="0.1" min="0" aria-label="Multiplicador" title="Multiplicador" style="flex:1; min-width:0;">
                 <input type="text" class="mult-nome" value="${esc(m.nome)}" placeholder="Ex: Pintura Simples" aria-label="Nome" style="flex:3; min-width:0;">
                 <button class="btn-remove-fila" onclick="this.parentElement.remove()" aria-label="Remover multiplicador">X</button>`;
             document.getElementById('listaMultiplicadores').appendChild(linha);
@@ -1784,22 +1845,22 @@ body { overflow-x: hidden; }
 
         function salvarPrecificacao() {
             const mults = [...document.querySelectorAll('#listaMultiplicadores .linha-mult')].map(l => ({ valor: parseFloat(l.querySelector('.mult-valor').value), nome: l.querySelector('.mult-nome').value.trim() }));
-            if (!mults.length) { alert('Mantenha pelo menos um multiplicador.'); return; }
-            if (mults.some(m => isNaN(m.valor) || m.valor <= 0 || !m.nome)) { alert('Cada multiplicador precisa de um valor maior que zero e um nome.'); return; }
-            if (new Set(mults.map(m => m.valor)).size !== mults.length) { alert('Há dois multiplicadores com o mesmo valor.'); return; }
+            if (!mults.length) { avisar('Mantenha pelo menos um multiplicador.'); return; }
+            if (mults.some(m => isNaN(m.valor) || m.valor <= 0 || !m.nome)) { avisar('Cada multiplicador precisa de um valor maior que zero e um nome.'); return; }
+            if (new Set(mults.map(m => m.valor)).size !== mults.length) { avisar('Há dois multiplicadores com o mesmo valor.'); return; }
             const baixa = parseFloat(document.getElementById('cfgViaBaixa').value), alta = parseFloat(document.getElementById('cfgViaAlta').value);
-            if (isNaN(baixa) || isNaN(alta) || baixa < 0 || alta < baixa) { alert('Faixas de viabilidade inválidas: "Alta" precisa ser maior ou igual a "Baixa".'); return; }
+            if (isNaN(baixa) || isNaN(alta) || baixa < 0 || alta < baixa) { avisar('Faixas de viabilidade inválidas: "Alta" precisa ser maior ou igual a "Baixa".'); return; }
             const sinal = parseFloat(document.getElementById('cfgSinal').value);
-            if (isNaN(sinal) || sinal < 0 || sinal > 100) { alert('O sinal precisa ser de 0 a 100%.'); return; }
-            gravarComTrava('btnSalvarPrecificacao', { 'configuracoes/multiplicadores': mults, 'configuracoes/viabilidade': { baixa, alta }, 'configuracoes/sinalPercentual': sinal }, () => alert('Precificação salva!'));
+            if (isNaN(sinal) || sinal < 0 || sinal > 100) { avisar('O sinal precisa ser de 0 a 100%.'); return; }
+            gravarComTrava('btnSalvarPrecificacao', { 'configuracoes/multiplicadores': mults, 'configuracoes/viabilidade': { baixa, alta }, 'configuracoes/sinalPercentual': sinal }, () => avisar('Precificação salva!'));
         }
 
         function salvarConfigEstoque() {
             const materiais = [...new Set(document.getElementById('cfgMateriais').value.split(',').map(m => m.trim()).filter(Boolean))];
             const minimo = parseInt(document.getElementById('cfgEstoqueMinimo').value);
-            if (!materiais.length) { alert('Informe pelo menos um material.'); return; }
-            if (isNaN(minimo) || minimo < 0) { alert('Informe um número válido para o aviso de estoque.'); return; }
-            gravarComTrava('btnSalvarEstoqueCfg', { 'configuracoes/materiais': materiais, 'configuracoes/estoqueMinimo': minimo }, () => alert('Configurações salvas!'));
+            if (!materiais.length) { avisar('Informe pelo menos um material.'); return; }
+            if (isNaN(minimo) || minimo < 0) { avisar('Informe um número válido para o aviso de estoque.'); return; }
+            gravarComTrava('btnSalvarEstoqueCfg', { 'configuracoes/materiais': materiais, 'configuracoes/estoqueMinimo': minimo }, () => avisar('Configurações salvas!'));
         }
 
         // --- LEMBRETE DE BACKUP ---
@@ -1826,10 +1887,10 @@ body { overflow-x: hidden; }
             const updates = {};
             for (const m of ['mp_pix', 'mp_debito', 'mp_credito']) {
                 const taxa = parseFloat(document.getElementById('taxa_' + m).value);
-                if (isNaN(taxa) || taxa < 0 || taxa >= 100) { alert(`Taxa inválida em "${TAXAS_MERCADO_PAGO[m].label}".`); return; }
+                if (isNaN(taxa) || taxa < 0 || taxa >= 100) { avisar(`Taxa inválida em "${TAXAS_MERCADO_PAGO[m].label}".`); return; }
                 updates['configuracoes/taxas/' + m] = taxa;
             }
-            gravarComTrava('btnSalvarTaxas', updates, () => alert('Taxas salvas! Valem para as próximas vendas.'));
+            gravarComTrava('btnSalvarTaxas', updates, () => avisar('Taxas salvas! Valem para as próximas vendas.'));
         }
 
         function aplicarTaxas(taxas) {
@@ -1843,6 +1904,30 @@ body { overflow-x: hidden; }
         // Busca que ignora maiúsculas e acentos ("dragao" acha "Dragão").
         function normalizar(txt) { return String(txt ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
+        // Avisos que aparecem embaixo e somem sozinhos (não travam a tela como a janela "OK").
+        // A cor vem do texto: erro (vermelho), atenção (amarelo), sucesso (verde) ou informação (azul).
+        function avisar(msg, tipo) {
+            msg = String(msg ?? '');
+            if (!tipo) {
+                if (/erro|falhou|inválid|não foi possível|negado|nada foi importado/i.test(msg)) tipo = 'erro';
+                else if (/sem internet|não feche|atenção|⚠️|insuficiente|só há|já está|já tem|informe|preencha|digite|escolha|adicione|cadastre|mantenha|precisa|vazia|conecte|há dois|existe/i.test(msg)) tipo = 'atencao';
+                else if (/sucesso|salv[oa]s?\b|registrad|atualizad|criad|otimizad|cadastrad|importad|restaurad|✅/i.test(msg)) tipo = 'sucesso';
+                else tipo = 'info';
+            }
+            let caixa = document.getElementById('avisos');
+            if (!caixa) { caixa = document.createElement('div'); caixa.id = 'avisos'; caixa.setAttribute('role', 'status'); caixa.setAttribute('aria-live', 'polite'); document.body.appendChild(caixa); }
+            while (caixa.children.length >= 3) caixa.firstChild.remove();
+            const el = document.createElement('div');
+            el.className = 'aviso ' + tipo;
+            el.textContent = msg;
+            const dica = document.createElement('small'); dica.textContent = 'Toque para fechar'; el.appendChild(dica);
+            el.onclick = () => el.remove();
+            caixa.appendChild(el);
+            // Tempo de leitura: mais longo para mensagens grandes e erros.
+            const tempo = Math.min(14000, Math.max(3500, 2000 + msg.length * 55)) * (tipo === 'erro' ? 1.5 : 1);
+            setTimeout(() => el.remove(), tempo);
+        }
+
         function formatarMoeda(valor) { return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 
         // Retorna a data civil local em YYYY-MM-DD, sem conversão para UTC.
@@ -1854,7 +1939,33 @@ body { overflow-x: hidden; }
             return `${ano}-${mes}-${dia}`;
         }
 
+        // Botão flutuante ☰ aparece quando o menu sai da tela.
+        window.addEventListener('scroll', () => {
+            const nav = document.querySelector('.tab-nav');
+            const visivel = document.querySelector('.main-container').style.display === 'block';
+            document.getElementById('btnMenu').style.display = visivel && nav.getBoundingClientRect().bottom < 0 ? 'block' : 'none';
+        }, { passive: true });
+
+        // Dicas abertas na primeira visita; depois de fechadas, ficam fechadas neste aparelho.
+        document.querySelectorAll('details.dica').forEach(d => {
+            let fechadas = [];
+            try { fechadas = JSON.parse(localStorage.getItem('dicasFechadas') || '[]'); } catch (_) {}
+            d.open = !fechadas.includes(d.dataset.dica);
+            d.addEventListener('toggle', () => {
+                try {
+                    const lista = new Set(JSON.parse(localStorage.getItem('dicasFechadas') || '[]'));
+                    d.open ? lista.delete(d.dataset.dica) : lista.add(d.dataset.dica);
+                    localStorage.setItem('dicasFechadas', JSON.stringify([...lista]));
+                } catch (_) {}
+            });
+        });
+
+        function voltarAoMenu() { document.querySelector('.tab-nav').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
         function abrirAba(abaId) {
+            // Trocando de aba com o menu fora da tela, volta para o começo da aba.
+            const nav = document.querySelector('.tab-nav');
+            if (nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
             document.querySelectorAll('.tab-content').forEach(aba => aba.style.display = 'none');
             document.querySelectorAll('.tab-nav .tab-btn').forEach(btn => btn.classList.remove('active'));
             if (abaId === 'tab-orcamento') { document.getElementById(abaId).style.display = 'grid'; } 
@@ -1890,17 +2001,17 @@ body { overflow-x: hidden; }
             const custoTxt = document.getElementById('estCusto').value;
             const custo = custoTxt === '' ? null : parseFloat(custoTxt);
 
-            if (!nome) { alert("Insira o nome base do produto."); return; }
-            if (isNaN(preco) || preco < 0) { alert("Insira um preço de venda válido."); return; }
-            if (isNaN(qtd) || qtd < 0) { alert("Insira uma quantidade inicial válida."); return; }
-            if (custo !== null && (isNaN(custo) || custo < 0)) { alert("Insira um custo de produção válido ou deixe em branco."); return; }
+            if (!nome) { avisar("Insira o nome base do produto."); return; }
+            if (isNaN(preco) || preco < 0) { avisar("Insira um preço de venda válido."); return; }
+            if (isNaN(qtd) || qtd < 0) { avisar("Insira uma quantidade inicial válida."); return; }
+            if (custo !== null && (isNaN(custo) || custo < 0)) { avisar("Insira um custo de produção válido ou deixe em branco."); return; }
 
             if (window.skuEditando) {
                 const sku = window.skuEditando;
-                if (!window.estoqueSalvo.some(i => i.sku === sku)) { alert('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
+                if (!window.estoqueSalvo.some(i => i.sku === sku)) { avisar('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
                 gravarComTrava('btnSalvarVariante', { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd, [`estoque/${sku}/custo`]: custo }, () => {
                     cancelarEdicaoVariante();
-                    alert(`Produto SKU ${sku} atualizado!`);
+                    avisar(`Produto SKU ${sku} atualizado!`);
                 });
                 return;
             }
@@ -1922,7 +2033,7 @@ body { overflow-x: hidden; }
                 document.getElementById('estPreco').value = '';
                 document.getElementById('estCusto').value = '';
                 document.getElementById('estQtd').value = '1';
-                alert(`Variante cadastrada com sucesso! SKU gerado: ${sku}`);
+                avisar(`Variante cadastrada com sucesso! SKU gerado: ${sku}`);
             });
         }
 
@@ -1959,7 +2070,7 @@ body { overflow-x: hidden; }
             const item = window.estoqueSalvo.find(i => i.sku === sku);
             if (!item) return;
             const novoValor = (item.stock || 0) + delta;
-            if (novoValor < 0) { alert("O estoque não pode ficar negativo."); return; }
+            if (novoValor < 0) { avisar("O estoque não pode ficar negativo."); return; }
             db.ref('estoque/' + sku).update({ stock: novoValor });
         }
 
@@ -2057,14 +2168,14 @@ body { overflow-x: hidden; }
             const minimo = parseFloat(document.getElementById('rolMinimo').value) || 0;
             const precoTxt = document.getElementById('rolPreco').value;
             const preco = precoTxt === '' ? null : parseFloat(precoTxt);
-            if (isNaN(pesoTotal) || pesoTotal <= 0) { alert('Informe o peso do rolo em gramas.'); return; }
-            if (preco !== null && (isNaN(preco) || preco < 0)) { alert('Preço inválido.'); return; }
+            if (isNaN(pesoTotal) || pesoTotal <= 0) { avisar('Informe o peso do rolo em gramas.'); return; }
+            if (preco !== null && (isNaN(preco) || preco < 0)) { avisar('Preço inválido.'); return; }
             const precoKg = preco !== null ? preco / pesoTotal * 1000 : null;
 
             if (window.idRoloEditando) {
                 const id = window.idRoloEditando;
                 const restante = parseFloat(document.getElementById('rolRestante').value);
-                if (isNaN(restante) || restante < 0) { alert('Informe quanto resta no rolo.'); return; }
+                if (isNaN(restante) || restante < 0) { avisar('Informe quanto resta no rolo.'); return; }
                 const p = `filamentos/${id}/`;
                 gravarComTrava('btnSalvarRolo', { [p + 'material']: material, [p + 'cor']: cor, [p + 'pesoTotal']: pesoTotal, [p + 'restante']: restante, [p + 'minimo']: minimo, [p + 'preco']: preco, [p + 'precoKg']: precoKg }, () => cancelarEdicaoRolo());
                 return;
@@ -2110,12 +2221,12 @@ body { overflow-x: hidden; }
             const f = window.filamentos.find(x => x.id === id); if (!f) return;
             if (!confirm(`Excluir o rolo ${nomeRolo(f)}?`)) return;
             if (window.idRoloEditando === id) cancelarEdicaoRolo();
-            db.ref('filamentos/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+            db.ref('filamentos/' + id).remove().catch(err => avisar('Erro ao excluir: ' + err.message));
         }
 
         // Abre a janela de uso. Vindo da Fila, sugere o peso das peças; vindo do rolo, já o deixa escolhido.
         function abrirConsumo(filaId, roloId) {
-            if (!window.filamentos.length) { alert('Cadastre seus rolos na aba Estoque, em "Filamentos", para controlar o consumo.'); return; }
+            if (!window.filamentos.length) { avisar('Cadastre seus rolos na aba Estoque, em "Filamentos", para controlar o consumo.'); return; }
             const item = filaId ? window.filaItens.find(i => i.filaId === filaId) : null;
             if (filaId && !item) return;
             window.consumoFilaId = filaId || null;
@@ -2140,8 +2251,8 @@ body { overflow-x: hidden; }
         function confirmarConsumo() {
             const f = window.filamentos.find(x => String(x.id) === document.getElementById('consumoRolo').value);
             const gramas = parseFloat(document.getElementById('consumoGramas').value);
-            if (!f) { alert('Escolha o rolo.'); return; }
-            if (isNaN(gramas) || gramas <= 0) { alert('Informe as gramas usadas.'); return; }
+            if (!f) { avisar('Escolha o rolo.'); return; }
+            if (isNaN(gramas) || gramas <= 0) { avisar('Informe as gramas usadas.'); return; }
             let restante = f.restante - gramas;
             if (restante < 0) {
                 if (!confirm(`O rolo ${nomeRolo(f)} só tinha ${Math.round(f.restante)} g. Registrar como vazio (0 g)?`)) return;
@@ -2151,7 +2262,7 @@ body { overflow-x: hidden; }
             if (window.consumoFilaId && document.getElementById('consumoRemoverFila').checked) updates['fila/' + window.consumoFilaId] = null;
             gravarComTrava('btnConfirmarConsumo', updates, () => {
                 fecharConsumo();
-                if (restante <= f.minimo) alert(`⚠️ O rolo ${nomeRolo(f)} está acabando: restam ${Math.round(restante)} g.`);
+                if (restante <= f.minimo) avisar(`⚠️ O rolo ${nomeRolo(f)} está acabando: restam ${Math.round(restante)} g.`);
             });
         }
 
@@ -2228,7 +2339,7 @@ body { overflow-x: hidden; }
             const nome = prompt("Nome da nova impressora:"); if (!nome) return;
             const valorStr = prompt("Custo da hora-máquina (Ex: 3.50):"); if (!valorStr) return;
             const valor = parseFloat(valorStr.replace(',', '.'));
-            if (isNaN(valor)) { alert("Valor inválido."); return; }
+            if (isNaN(valor)) { avisar("Valor inválido."); return; }
             const novaImp = { id: Date.now(), nome: nome, valor: valor };
             db.ref('impressoras/' + novaImp.id).set(novaImp);
         }
@@ -2314,7 +2425,7 @@ body { overflow-x: hidden; }
 
         function salvarOrcamento() {
             const n = document.getElementById('nomePeca').value.trim();
-            if (!n) { alert("Digite o Nome do Projeto."); return; }
+            if (!n) { avisar("Digite o Nome do Projeto."); return; }
 
             if (fotoAindaProcessando()) return;
 
@@ -2341,7 +2452,7 @@ body { overflow-x: hidden; }
             const impressora = localizarImpressora(o.dados);
             if (impressora) document.getElementById('impressora').value = impressora.id;
             calcular(); abrirAba('tab-orcamento');
-            if (!impressora) alert(`A impressora "${o.dados.maquinaNome || 'deste orçamento'}" não está mais cadastrada. Escolha outra antes de atualizar.`);
+            if (!impressora) avisar(`A impressora "${o.dados.maquinaNome || 'deste orçamento'}" não está mais cadastrada. Escolha outra antes de atualizar.`);
         }
 
         function cancelarEdicao(voltar = true) {
@@ -2354,7 +2465,7 @@ body { overflow-x: hidden; }
 
         function excluirOrcamento(id) {
             if (confirm("Apagar orçamento da nuvem?")) {
-                db.ref().update({ [`orcamentos/${id}`]: null, [`imagens/orcamentos/${id}`]: null }).catch(err => alert('Erro ao apagar: ' + err.message));
+                db.ref().update({ [`orcamentos/${id}`]: null, [`imagens/orcamentos/${id}`]: null }).catch(err => avisar('Erro ao apagar: ' + err.message));
             }
         }
 
@@ -2376,23 +2487,23 @@ body { overflow-x: hidden; }
                 if (tempoUnit > 0) itemFila.tempoUnit = tempoUnit;
                 itemFila.criadoEm = Date.now();
                 novo.set(itemFila)
-                    .catch(err => alert('Erro ao adicionar à Fila: ' + err.message));
+                    .catch(err => avisar('Erro ao adicionar à Fila: ' + err.message));
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
                 btn.innerHTML = "✅"; btn.style.backgroundColor = "var(--success)";
                 setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--info)"; const campo = document.getElementById(`qtd-${o.id}`); if (campo) campo.value = lote; }, 1000);
             }
         }
 
-        function removerDaFila(fId) { db.ref('fila/' + fId).remove().catch(err => alert('Erro ao remover: ' + err.message)); }
+        function removerDaFila(fId) { db.ref('fila/' + fId).remove().catch(err => avisar('Erro ao remover: ' + err.message)); }
 
         function salvarClienteFila() {
-            db.ref('filaCliente').set(document.getElementById('nomeClienteFila').value.trim()).catch(err => alert('Erro ao salvar o nome: ' + err.message));
+            db.ref('filaCliente').set(document.getElementById('nomeClienteFila').value.trim()).catch(err => avisar('Erro ao salvar o nome: ' + err.message));
         }
 
         function limparFila() {
-            if (window.filaItens.length === 0) { alert('A fila já está vazia.'); return; }
+            if (window.filaItens.length === 0) { avisar('A fila já está vazia.'); return; }
             if (!confirm(`Remover os ${window.filaItens.length} item(ns) da fila e os dados do cliente?`)) return;
-            db.ref().update({ fila: null, filaCliente: null, filaTelefone: null }).catch(err => alert('Erro ao limpar: ' + err.message));
+            db.ref().update({ fila: null, filaCliente: null, filaTelefone: null }).catch(err => avisar('Erro ao limpar: ' + err.message));
         }
 
         function formatarHoras(h) {
@@ -2458,11 +2569,11 @@ body { overflow-x: hidden; }
         }, 60000);
 
         function iniciarImpressao(fId) {
-            db.ref('fila/' + fId).update({ status: 'imprimindo', inicio: Date.now() }).catch(err => alert('Erro: ' + err.message));
+            db.ref('fila/' + fId).update({ status: 'imprimindo', inicio: Date.now() }).catch(err => avisar('Erro: ' + err.message));
         }
 
         function pararImpressao(fId) {
-            db.ref('fila/' + fId).update({ status: null, inicio: null }).catch(err => alert('Erro: ' + err.message));
+            db.ref('fila/' + fId).update({ status: null, inicio: null }).catch(err => avisar('Erro: ' + err.message));
         }
 
         // Com rolos cadastrados, desconta o filamento; sem rolos, só tira da Fila.
@@ -2515,8 +2626,8 @@ body { overflow-x: hidden; }
             const whatsapp = document.getElementById('cliWhats').value.trim();
             const instagram = document.getElementById('cliInsta').value.trim();
             const obs = document.getElementById('cliObs').value.trim();
-            if (!nome) { alert('Informe o nome do cliente.'); return; }
-            if (whatsapp && !numeroWhatsApp(whatsapp)) { alert('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
+            if (!nome) { avisar('Informe o nome do cliente.'); return; }
+            if (whatsapp && !numeroWhatsApp(whatsapp)) { avisar('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
             const id = window.idClienteEditando || Date.now();
             const outro = acharCliente(nome, '');
             if (outro && outro.id !== id && !confirm(`Já existe um cliente chamado "${outro.nome}". Salvar mesmo assim?`)) return;
@@ -2555,7 +2666,7 @@ body { overflow-x: hidden; }
             const n = encomendasDoCliente(c).length;
             if (!confirm(`Excluir o cliente "${c.nome}"?` + (n ? `\n\nAs ${n} encomenda(s) dele continuam salvas, com o nome.` : ''))) return;
             if (window.idClienteEditando === id) cancelarEdicaoCliente();
-            db.ref('clientes/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+            db.ref('clientes/' + id).remove().catch(err => avisar('Erro ao excluir: ' + err.message));
         }
 
         function novaEncomendaParaCliente(id) {
@@ -2670,10 +2781,10 @@ body { overflow-x: hidden; }
             const prazo = document.getElementById('encPrazo').value;
             const entrega = document.getElementById('encEntrega').value;
             const obs = document.getElementById('encObs').value.trim();
-            if (!clienteNome) { alert('Informe o cliente.'); return; }
-            if (!descricao) { alert('Descreva o que foi encomendado.'); return; }
-            if (isNaN(valorTotal) || valorTotal < 0) { alert('Informe o valor total.'); return; }
-            if (whatsapp && !numeroWhatsApp(whatsapp)) { alert('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
+            if (!clienteNome) { avisar('Informe o cliente.'); return; }
+            if (!descricao) { avisar('Descreva o que foi encomendado.'); return; }
+            if (isNaN(valorTotal) || valorTotal < 0) { avisar('Informe o valor total.'); return; }
+            if (whatsapp && !numeroWhatsApp(whatsapp)) { avisar('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
 
             const updates = {};
             let cliente = acharCliente(clienteNome, whatsapp);
@@ -2687,7 +2798,7 @@ body { overflow-x: hidden; }
 
             if (window.idEncomendaEditando) {
                 const id = window.idEncomendaEditando;
-                if (!window.encomendas.some(e => e.id === id)) { alert('Esta encomenda foi excluída.'); cancelarEdicaoEncomenda(); return; }
+                if (!window.encomendas.some(e => e.id === id)) { avisar('Esta encomenda foi excluída.'); cancelarEdicaoEncomenda(); return; }
                 Object.entries(dados).forEach(([k, v]) => updates[`encomendas/${id}/${k}`] = v);
                 gravarComTrava('btnSalvarEncomenda', updates, () => cancelarEdicaoEncomenda());
                 return;
@@ -2700,7 +2811,7 @@ body { overflow-x: hidden; }
             gravarComTrava('btnSalvarEncomenda', updates, () => {
                 cancelarEdicaoEncomenda();
                 document.getElementById('encFiltro').value = 'andamento'; renderizarEncomendas();
-                alert(`Encomenda #${numero} criada! Quando receber o sinal, toque em 💰 na encomenda.`);
+                avisar(`Encomenda #${numero} criada! Quando receber o sinal, toque em 💰 na encomenda.`);
             });
         }
 
@@ -2737,18 +2848,18 @@ body { overflow-x: hidden; }
                 const falta = valorFalta(e);
                 if (etapa === 'entregue' && falta > 0 && confirm(`Encomenda #${e.numero} entregue, mas ainda faltam ${formatarMoeda(falta)}. Registrar o pagamento agora?`)) abrirPagamento(id);
                 else if (etapa === 'pronto' && confirm(`Avisar ${e.clienteNome} pelo WhatsApp que está pronta?`)) whatsappEncomenda(id);
-            }).catch(err => alert('Erro ao mudar a etapa: ' + err.message));
+            }).catch(err => avisar('Erro ao mudar a etapa: ' + err.message));
         }
 
         function excluirEncomenda(id) {
             const e = window.encomendas.find(x => x.id === id); if (!e) return;
             if (valorPago(e) > 0) {
-                alert(`A encomenda #${e.numero} já tem pagamentos lançados no Caixa. Para desistir dela, mude a etapa para "Cancelada" (o dinheiro continua no Caixa; se devolver, lance uma saída).`);
+                avisar(`A encomenda #${e.numero} já tem pagamentos lançados no Caixa. Para desistir dela, mude a etapa para "Cancelada" (o dinheiro continua no Caixa; se devolver, lance uma saída).`);
                 return;
             }
             if (!confirm(`Excluir a encomenda #${e.numero} de ${e.clienteNome}?`)) return;
             if (window.idEncomendaEditando === id) cancelarEdicaoEncomenda();
-            db.ref('encomendas/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+            db.ref('encomendas/' + id).remove().catch(err => avisar('Erro ao excluir: ' + err.message));
         }
 
         function whatsappEncomenda(id) {
@@ -2773,7 +2884,7 @@ body { overflow-x: hidden; }
 
         // Fila -> formulário de encomenda (itens, total e cliente).
         function criarEncomendaDaFila() {
-            if (!window.filaItens.length) { alert('A Fila está vazia.'); return; }
+            if (!window.filaItens.length) { avisar('A Fila está vazia.'); return; }
             const itens = [...window.filaItens].sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0)).map(i => ({ qtd: i.qtd, nome: i.nome, subtotal: i.subtotal }));
             cancelarEdicaoEncomenda();
             window.encomendaItensRascunho = itens;
@@ -2831,8 +2942,8 @@ body { overflow-x: hidden; }
             if (!e) { fecharPagamento(); return; }
             const valor = Math.round((parseFloat(document.getElementById('pagValor').value) || 0) * 100) / 100;
             const data = document.getElementById('pagData').value;
-            if (valor <= 0) { alert('Informe o valor recebido.'); return; }
-            if (!data) { alert('Informe a data.'); return; }
+            if (valor <= 0) { avisar('Informe o valor recebido.'); return; }
+            if (!data) { avisar('Informe a data.'); return; }
             const pago = valorPago(e), falta = valorFalta(e);
             if (valor > falta + 0.005 && falta > 0 && !confirm(`O valor é maior do que falta (${formatarMoeda(falta)}). Registrar mesmo assim?`)) return;
             const tipo = pago === 0 ? (valor + 0.005 >= Number(e.valorTotal) ? 'Pagamento' : 'Sinal') : (valor + 0.005 >= falta ? 'Restante' : 'Parcial');
@@ -2854,7 +2965,7 @@ body { overflow-x: hidden; }
             if (e.etapa === 'orcado') { updates[`encomendas/${e.id}/etapa`] = 'aprovado'; updates[`encomendas/${e.id}/etapaEm`] = Date.now(); }
             gravarComTrava('btnConfirmarPagamento', updates, () => {
                 fecharPagamento();
-                alert(`${tipo} de ${formatarMoeda(valor)} registrado na encomenda #${e.numero} e lançado no Caixa.`);
+                avisar(`${tipo} de ${formatarMoeda(valor)} registrado na encomenda #${e.numero} e lançado no Caixa.`);
             });
         }
 
@@ -2890,7 +3001,7 @@ body { overflow-x: hidden; }
 
         function adicionarAoCarrinho(sku) {
             const item = window.estoqueSalvo.find(i => i.sku === sku); if (!item) return;
-            if ((window.carrinho[sku] || 0) >= (Number(item.stock) || 0)) { alert(`Só há ${item.stock} un. de ${item.nome} em estoque.`); return; }
+            if ((window.carrinho[sku] || 0) >= (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. de ${item.nome} em estoque.`); return; }
             window.carrinho[sku] = (window.carrinho[sku] || 0) + 1;
             renderizarVendaRapida();
         }
@@ -2898,7 +3009,7 @@ body { overflow-x: hidden; }
         function mudarQtdCarrinho(sku, delta) {
             const item = window.estoqueSalvo.find(i => i.sku === sku);
             const nova = (window.carrinho[sku] || 0) + delta;
-            if (item && nova > (Number(item.stock) || 0)) { alert(`Só há ${item.stock} un. em estoque.`); return; }
+            if (item && nova > (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. em estoque.`); return; }
             if (nova <= 0) delete window.carrinho[sku]; else window.carrinho[sku] = nova;
             renderizarVendaRapida();
         }
@@ -2906,8 +3017,8 @@ body { overflow-x: hidden; }
         function adicionarAvulso() {
             const nome = document.getElementById('vrAvulsoNome').value.trim();
             const valor = parseFloat(document.getElementById('vrAvulsoValor').value);
-            if (!nome) { alert('Informe o nome do item.'); return; }
-            if (isNaN(valor) || valor <= 0) { alert('Informe o valor do item.'); return; }
+            if (!nome) { avisar('Informe o nome do item.'); return; }
+            if (isNaN(valor) || valor <= 0) { avisar('Informe o valor do item.'); return; }
             window.avulsos.push({ nome, valor });
             document.getElementById('vrAvulsoNome').value = ''; document.getElementById('vrAvulsoValor').value = '';
             renderizarCarrinho();
@@ -2952,11 +3063,11 @@ body { overflow-x: hidden; }
 
         function finalizarVendaRapida() {
             const v = montarVenda();
-            if (!v.linhas.length) { alert('Adicione pelo menos um produto.'); return; }
-            if (v.total <= 0) { alert('O total da venda precisa ser maior que zero.'); return; }
+            if (!v.linhas.length) { avisar('Adicione pelo menos um produto.'); return; }
+            if (v.total <= 0) { avisar('O total da venda precisa ser maior que zero.'); return; }
             for (const l of v.linhas) {
                 const item = l.sku && window.estoqueSalvo.find(i => i.sku === l.sku);
-                if (item && l.qtd > (Number(item.stock) || 0)) { alert(`Estoque insuficiente: ${item.nome} tem ${item.stock} un.`); renderizarVendaRapida(); return; }
+                if (item && l.qtd > (Number(item.stock) || 0)) { avisar(`Estoque insuficiente: ${item.nome} tem ${item.stock} un.`); renderizarVendaRapida(); return; }
             }
             const vendaId = Date.now(), data = obterDataLocalISO(), canal = document.getElementById('vrLocal').value.trim() || 'Feira';
             const fator = v.subtotal > 0 ? v.total / v.subtotal : 0;
@@ -3002,7 +3113,7 @@ body { overflow-x: hidden; }
                 if (item) updates[`estoque/${sku}/stock`] = (Number(item.stock) || 0) + qtd;
             });
             db.ref().update(updates).then(() => { document.getElementById('vrUltima').style.display = 'none'; })
-                .catch(err => alert('Erro ao desfazer: ' + err.message));
+                .catch(err => avisar('Erro ao desfazer: ' + err.message));
         }
 
         // Para conferir o dinheiro no fim do dia.
@@ -3022,7 +3133,7 @@ body { overflow-x: hidden; }
         }
 
         function salvarTelefoneFila() {
-            db.ref('filaTelefone').set(document.getElementById('telefoneClienteFila').value.trim()).catch(err => alert('Erro ao salvar o telefone: ' + err.message));
+            db.ref('filaTelefone').set(document.getElementById('telefoneClienteFila').value.trim()).catch(err => avisar('Erro ao salvar o telefone: ' + err.message));
         }
 
         // Aceita (67) 99999-9999, 67999999999 ou +55 67 99999-9999. Retorna '' se não der para usar.
@@ -3033,10 +3144,10 @@ body { overflow-x: hidden; }
         }
 
         function enviarWhatsApp() {
-            if (window.filaItens.length === 0) { alert('A Fila está vazia.'); return; }
+            if (window.filaItens.length === 0) { avisar('A Fila está vazia.'); return; }
             const telTxt = document.getElementById('telefoneClienteFila').value.trim();
             const numero = numeroWhatsApp(telTxt);
-            if (telTxt && !numero) { alert('Número de WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999, ou deixe em branco para escolher o contato no WhatsApp.'); return; }
+            if (telTxt && !numero) { avisar('Número de WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999, ou deixe em branco para escolher o contato no WhatsApp.'); return; }
             const cliente = document.getElementById('nomeClienteFila').value.trim();
             const total = window.filaItens.reduce((s, i) => s + i.subtotal, 0);
             const linhas = [...window.filaItens].sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0)).map(i => `• ${i.qtd}x ${i.nome} — ${formatarMoeda(i.subtotal)}`);
@@ -3046,7 +3157,7 @@ body { overflow-x: hidden; }
         }
         
         function gerarPDF() {
-            if(window.filaItens.length === 0) { alert("Fila vazia."); return; }
+            if(window.filaItens.length === 0) { avisar("Fila vazia."); return; }
             document.getElementById('invData').innerText = new Date().toLocaleDateString('pt-BR');
             document.getElementById('invCliente').innerText = `Cliente: ${document.getElementById('nomeClienteFila').value || 'Não informado'}`;
             const tb = document.getElementById('invTabela'); let t = 0, html = '';
@@ -3071,7 +3182,7 @@ body { overflow-x: hidden; }
                 const mq = o.dados.maquinaNome ? `<div class="saved-detail"><span style="color: var(--text-muted)">Máquina:</span><span>${esc(o.dados.maquinaNome)}</span></div>` : "";
                 const lblLote = o.dados.qtdLote > 1 ? `<span style="font-size:11px; color:var(--text-muted); font-weight:normal;"> (Lote c/ ${o.dados.qtdLote})</span>` : "";
                 
-                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${esc(o.nome)} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
+                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${esc(o.nome)} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" inputmode="numeric" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
             });
             g.innerHTML = html;
             observarFotosGaleria();
@@ -3092,7 +3203,7 @@ body { overflow-x: hidden; }
             document.getElementById('estPreco').value = valorUnitario > 0 ? valorUnitario.toFixed(2) : '';
             abrirAba('tab-estoque');
             document.getElementById('estNome').focus();
-            alert('Produto enviado para o cadastro de estoque. Confira material, cor, custo e quantidade e clique em Adicionar ao Estoque.');
+            avisar('Produto enviado para o cadastro de estoque. Confira material, cor, custo e quantidade e clique em Adicionar ao Estoque.');
         }
 
         // --- RANKING DE VENDAS E RECOMENDAÇÃO DE PRODUÇÃO ---
@@ -3202,11 +3313,11 @@ body { overflow-x: hidden; }
             if (!t) return;
             let foto = t.anexo;
             if (!foto) {
-                if (!window.nuvemConectada) { alert('Conecte-se à internet para ver o comprovante.'); return; }
+                if (!window.nuvemConectada) { avisar('Conecte-se à internet para ver o comprovante.'); return; }
                 try { foto = (await db.ref('imagens/caixa/' + id).once('value')).val(); }
-                catch (err) { alert('Erro ao abrir o comprovante: ' + err.message); return; }
+                catch (err) { avisar('Erro ao abrir o comprovante: ' + err.message); return; }
             }
-            if (!foto) { alert('Comprovante não encontrado.'); return; }
+            if (!foto) { avisar('Comprovante não encontrado.'); return; }
             document.getElementById('imgModalAnexo').src = foto;
             document.getElementById('modalAnexo').style.display = 'flex';
         }
@@ -3339,10 +3450,10 @@ body { overflow-x: hidden; }
             let qtdVendida = parseInt(document.getElementById('vendaQtd').value) || 1;
 
             if (categoria === 'Outros') categoria = document.getElementById('caixaCategoriaOutros').value.trim() || 'Outros';
-            if (!data || isNaN(valorBruto) || valorBruto <= 0) { alert('Preencha a data e um valor válido.'); return; }
+            if (!data || isNaN(valorBruto) || valorBruto <= 0) { avisar('Preencha a data e um valor válido.'); return; }
 
             if (tipo !== 'entrada') { skuVenda = ''; qtdVendida = 0; }
-            if (skuVenda && skuVenda.length !== 4) { alert('Informe um SKU válido de 4 dígitos ou deixe o campo vazio.'); return; }
+            if (skuVenda && skuVenda.length !== 4) { avisar('Informe um SKU válido de 4 dígitos ou deixe o campo vazio.'); return; }
 
             const pagamento = calcularValoresPagamentoCaixa(valorBruto, tipo, categoria);
             const id = window.idCaixaEditando || Date.now();
@@ -3379,7 +3490,7 @@ body { overflow-x: hidden; }
             try {
                 updates = calcularAtualizacoesEstoqueCaixa(window.transacaoCaixaOriginal, transacao.skuVenda, transacao.qtdVendida);
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
                 return;
             }
             updates[`caixa/${id}`] = transacao;
@@ -3395,9 +3506,9 @@ body { overflow-x: hidden; }
             // Sem internet o Firebase guarda o envio e só confirma ao reconectar.
             // Limpa o formulário já, para não travar a tela nem permitir repetir a venda.
             if (!window.nuvemConectada) {
-                envio.catch(err => alert(`Erro ao salvar o lançamento "${desc}": ` + err.message));
+                envio.catch(err => avisar(`Erro ao salvar o lançamento "${desc}": ` + err.message));
                 cancelarEdicaoCaixa();
-                alert('Você está sem internet. O lançamento será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
+                avisar('Você está sem internet. O lançamento será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
                 return;
             }
 
@@ -3411,8 +3522,8 @@ body { overflow-x: hidden; }
             envio.then(() => {
                 liberar();
                 cancelarEdicaoCaixa();
-                alert(editando ? 'Lançamento atualizado com sucesso!' : 'Lançamento salvo, taxa aplicada e estoque atualizado com sucesso!');
-            }).catch(err => { liberar(); alert('Erro ao salvar lançamento: ' + err.message); });
+                avisar(editando ? 'Lançamento atualizado com sucesso!' : 'Lançamento salvo, taxa aplicada e estoque atualizado com sucesso!');
+            }).catch(err => { liberar(); avisar('Erro ao salvar lançamento: ' + err.message); });
         }
 
         function removerCaixa(id) {
@@ -3431,7 +3542,7 @@ body { overflow-x: hidden; }
             updates[`caixa/${id}`] = null;
             updates[`imagens/caixa/${id}`] = null;
             if (window.idCaixaEditando == id) cancelarEdicaoCaixa();
-            db.ref().update(updates).catch(err => alert('Erro ao apagar lançamento: ' + err.message));
+            db.ref().update(updates).catch(err => avisar('Erro ao apagar lançamento: ' + err.message));
         }
 
         function limparFiltroDiaCaixa() {
@@ -3539,8 +3650,22 @@ body { overflow-x: hidden; }
             renderizarGraficoCaixa(itensPeriodo);
         }
 
+        // A biblioteca do gráfico (versão fixa) só é baixada quando o Caixa é aberto: o sistema abre mais rápido no celular.
+        let carregandoGrafico = null;
+        function carregarBibliotecaGrafico() {
+            if (!carregandoGrafico) carregandoGrafico = new Promise((ok, falha) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js';
+                sc.onload = ok; sc.onerror = () => { carregandoGrafico = null; falha(); };
+                document.head.appendChild(sc);
+            });
+            return carregandoGrafico;
+        }
+
         function renderizarGraficoCaixa(itensFonte) {
-            if (typeof Chart === 'undefined') return; 
+            if (document.getElementById('tab-caixa').style.display !== 'block') return;
+            if (typeof Chart === 'undefined') { carregarBibliotecaGrafico().then(() => renderizarGraficoCaixa(itensFonte)).catch(() => {}); return; }
+
             const ctx = document.getElementById('graficoCaixa').getContext('2d'); const meses = {};
             [...(itensFonte || window.fluxoCaixa || [])].reverse().forEach(t => {
                 const mesAno = t.data.substring(0, 7); 
@@ -3560,7 +3685,7 @@ body { overflow-x: hidden; }
         }
 
         function exportarCaixaExcel() {
-            if (window.fluxoCaixa.length === 0) { alert("Caixa vazio."); return; }
+            if (window.fluxoCaixa.length === 0) { avisar("Caixa vazio."); return; }
             let csv = "ID;Data;Tipo;Categoria;Descricao;Valor_Liquido;Valor_Bruto;Forma_Pagamento;Taxa_Percentual;Taxa_Valor;SKU;Quantidade;Possui_Anexo\n";
             window.fluxoCaixa.forEach(t => {
                 const liquido = (Number(t.valor) || 0).toFixed(2).replace('.', ',');
@@ -3673,21 +3798,21 @@ body { overflow-x: hidden; }
 
                 const { updates, erros, novos, atualizados } = interpretarCaixaCSV(texto);
                 if (erros.length) {
-                    alert('Nada foi importado. Corrija o arquivo e tente de novo:\n\n' + erros.slice(0, 8).join('\n') + (erros.length > 8 ? `\n... e mais ${erros.length - 8} erro(s).` : ''));
+                    avisar('Nada foi importado. Corrija o arquivo e tente de novo:\n\n' + erros.slice(0, 8).join('\n') + (erros.length > 8 ? `\n... e mais ${erros.length - 8} erro(s).` : ''));
                     return;
                 }
-                if (novos + atualizados === 0) { alert('Nenhum lançamento encontrado no arquivo.'); return; }
+                if (novos + atualizados === 0) { avisar('Nenhum lançamento encontrado no arquivo.'); return; }
                 if (!confirm(`Importar ${novos} lançamento(s) novo(s) e atualizar ${atualizados} existente(s)?\n\nA importação não altera o estoque.`)) return;
                 db.ref().update(updates)
-                    .then(() => alert('Importado com sucesso!'))
-                    .catch(err => alert('Erro ao importar: ' + err.message));
+                    .then(() => avisar('Importado com sucesso!'))
+                    .catch(err => avisar('Erro ao importar: ' + err.message));
             };
             reader.readAsArrayBuffer(file); evento.target.value = '';
         }
 
         // Retorna true se o arquivo foi gerado.
         async function exportarBackup() {
-            if (!window.nuvemConectada) { alert('Conecte-se à internet para fazer o backup: as fotos precisam ser baixadas da nuvem.'); return false; }
+            if (!window.nuvemConectada) { avisar('Conecte-se à internet para fazer o backup: as fotos precisam ser baixadas da nuvem.'); return false; }
             try {
                 const imagens = (await db.ref('imagens').once('value')).val() || {};
                 const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
@@ -3698,7 +3823,7 @@ body { overflow-x: hidden; }
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
                 db.ref('configuracoes/ultimoBackup').set(Date.now()).catch(() => {});
                 return true;
-            } catch (err) { alert('Erro ao gerar o backup: ' + err.message); return false; }
+            } catch (err) { avisar('Erro ao gerar o backup: ' + err.message); return false; }
         }
 
         function importarBackup(evento) {
@@ -3719,14 +3844,14 @@ body { overflow-x: hidden; }
                     if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
                     ['multiplicadores', 'viabilidade', 'materiais', 'estoqueMinimo', 'sinalPercentual'].forEach(k => { if (obj.configuracoes?.[k] !== undefined) gravacoes.push(['configuracoes/' + k, obj.configuracoes[k]]); });
                     if (!gravacoes.length) throw new Error('vazio');
-                } catch (_) { alert('Arquivo inválido. Nada foi alterado.'); return; }
-                if (!window.nuvemConectada) { alert('Conecte-se à internet para restaurar.'); return; }
+                } catch (_) { avisar('Arquivo inválido. Nada foi alterado.'); return; }
+                if (!window.nuvemConectada) { avisar('Conecte-se à internet para restaurar.'); return; }
                 if (!confirm("Isso enviará os dados para a NUVEM, substituindo os registros de mesmo número. Continuar?")) return;
                 try {
                     await Promise.all(gravacoes.map(([caminho, valor]) => db.ref(caminho).set(valor)));
                     window.cacheFotos.clear(); renderizarOrcamentos();
-                    alert("Restaurado com sucesso!");
-                } catch (err) { alert('A restauração falhou em parte: ' + err.message + '\n\nVocê pode restaurar o mesmo arquivo de novo.'); }
+                    avisar("Restaurado com sucesso!");
+                } catch (err) { avisar('A restauração falhou em parte: ' + err.message + '\n\nVocê pode restaurar o mesmo arquivo de novo.'); }
             };
             r.readAsText(arq); evento.target.value = '';
         }
@@ -3737,5 +3862,6 @@ body { overflow-x: hidden; }
             window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
         }
     </script>
+    <button id="btnMenu" class="no-print" onclick="voltarAoMenu()" aria-label="Voltar ao menu">☰ Menu</button>
 </body>
 </html>
