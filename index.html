@@ -87,7 +87,7 @@
         .form-row .form-group { flex: 1; min-width: 130px;}
 
         label { display: block; font-size: 13px; margin-bottom: 5px; color: var(--text-muted); }
-        input[type="number"], input[type="text"], input[type="email"], input[type="password"], input[type="file"], input[type="date"], select { width: 100%; background-color: #2a2a2a; border: 1px solid var(--border); color: var(--text-main); padding: 10px; border-radius: 6px; font-size: 15px; box-sizing: border-box; transition: border 0.3s; }
+        input[type="number"], input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="file"], input[type="date"], select { width: 100%; background-color: #2a2a2a; border: 1px solid var(--border); color: var(--text-main); padding: 10px; border-radius: 6px; font-size: 15px; box-sizing: border-box; transition: border 0.3s; }
         input:focus, select:focus { outline: none; border-color: var(--accent); }
 
         .checkbox-group { display: flex; align-items: center; margin-bottom: 15px; background-color: #2a2a2a; padding: 10px; border-radius: 6px; border: 1px solid var(--border); }
@@ -230,7 +230,7 @@
         }
 
         .search-container input,
-        input[type="number"], input[type="text"], input[type="email"], input[type="password"], input[type="file"], input[type="date"], select {
+        input[type="number"], input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="file"], input[type="date"], select {
             background-color: #262626;
             color: #f5f5f5;
             border-color: #3a3a3a;
@@ -408,6 +408,7 @@ body { overflow-x: hidden; }
     input[type="number"],
     input[type="text"],
     input[type="email"],
+    input[type="tel"],
     input[type="password"],
     input[type="file"],
     input[type="date"],
@@ -712,11 +713,17 @@ body { overflow-x: hidden; }
             <p>Sistema Integrado de Gestão</p>
         </div>
 
+        <div id="avisoBackup" style="display:none; background:#10233a; border:1px solid var(--info); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13px; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span id="textoAvisoBackup" style="flex:1; min-width:180px;"></span>
+            <button class="btn-backup import" style="flex:none;" onclick="exportarBackup()">💾 Fazer backup agora</button>
+            <button class="btn-backup" style="flex:none;" onclick="adiarBackup()">Depois</button>
+        </div>
+
         <!-- Abas de navegação otimizadas para mobile com scroll horizontal suave -->
         <div class="tab-nav">
             <button class="tab-btn active" id="btn-tab-orcamento" onclick="abrirAba('tab-orcamento')">📝 Nova Peça</button>
             <button class="tab-btn" id="btn-tab-galeria" onclick="abrirAba('tab-galeria')">📂 Galeria</button>
-            <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque <span class="badge" id="badge-filamento" style="display:none;" title="Filamento acabando">⚠️</span></button>
+            <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque <span class="badge" id="badge-filamento" style="display:none;" title="">⚠️</span></button>
             <button class="tab-btn" id="btn-tab-fila" onclick="abrirAba('tab-fila')">📋 Fila <span class="badge" id="badge-fila">0</span></button>
             <button class="tab-btn" id="btn-tab-caixa" onclick="abrirAba('tab-caixa')">📊 Caixa</button>
             <button class="tab-btn" id="btn-tab-config" onclick="abrirAba('tab-config')">⚙️ Ajustes</button>
@@ -796,11 +803,6 @@ body { overflow-x: hidden; }
                 <div class="form-group">
                     <label>Multiplicador de Venda</label>
                     <select id="multiplicador" onchange="calcular()">
-                        <option value="3">3x - Peça Crua (Padrão)</option>
-                        <option value="6">6x - Pintura Simples</option>
-                        <option value="7">7x - Pintura Detalhada</option>
-                        <option value="10">10x - Colecionável Premium</option>
-                        <option value="1">1x - Preço de Custo (Protótipo)</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -860,9 +862,6 @@ body { overflow-x: hidden; }
                         <div class="form-group">
                             <label>Filamento</label>
                             <select id="estMaterial">
-                                <option value="PLA">PLA</option>
-                                <option value="PETG">PETG</option>
-                                <option value="Silk">Silk</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -902,6 +901,7 @@ body { overflow-x: hidden; }
                 <div class="header-galeria" style="margin-bottom: 15px;">
                     <h2 style="border:none; margin:0; padding:0;">Inventário Ativo</h2>
                 </div>
+                <div id="alertaEstoque" style="display:none; background:#3a2a00; border:1px solid var(--warning); color:var(--warning); border-radius:8px; padding:10px; margin-bottom:12px; font-size:13px;"></div>
                 <div class="search-container">
                     <input type="text" id="pesquisaEstoque" placeholder="🔍 Pesquisar por SKU ou nome do produto..." oninput="renderizarEstoque()">
                 </div>
@@ -927,7 +927,7 @@ body { overflow-x: hidden; }
                 <div id="alertaFilamento" style="display:none; background:#3a2a00; border:1px solid var(--warning); color:var(--warning); border-radius:8px; padding:10px; margin-bottom:12px; font-size:13px;"></div>
                 <div class="form-row">
                     <div class="form-group"><label for="rolMaterial">Material</label>
-                        <select id="rolMaterial"><option>PLA</option><option>PETG</option><option>Silk</option><option>ABS</option><option>TPU</option><option>Outro</option></select>
+                        <select id="rolMaterial"></select>
                     </div>
                     <div class="form-group"><label for="rolCor">Cor</label><input type="text" id="rolCor" placeholder="Ex: Preto"></div>
                     <div class="form-group"><label for="rolPeso">Peso do rolo (g)</label><input type="number" id="rolPeso" value="1000" min="1" step="1"></div>
@@ -984,14 +984,19 @@ body { overflow-x: hidden; }
         <div id="tab-fila" class="tab-content">
             <div class="card">
                 <h2>Filas de Impressão</h2>
-                <p style="color: var(--text-muted); margin-bottom: 12px; font-size: 13px;">Organizadas automaticamente por máquina.</p>
+                <p style="color: var(--text-muted); margin-bottom: 12px; font-size: 13px;">Organizadas automaticamente por máquina. Toque em ▶️ ao começar uma impressão para ver a previsão de término.</p>
                 <div class="form-group" style="max-width: 100%; margin-bottom: 20px;">
                     <label>Nome do Cliente / Projeto (PDF)</label>
                     <input type="text" id="nomeClienteFila" placeholder="Ex: João - Encomenda" onchange="salvarClienteFila()">
                 </div>
+                <div class="form-group" style="max-width: 100%; margin-bottom: 20px;">
+                    <label for="telefoneClienteFila">WhatsApp do Cliente (opcional)</label>
+                    <input type="tel" id="telefoneClienteFila" placeholder="Ex: (67) 99999-9999" onchange="salvarTelefoneFila()">
+                </div>
                 <div id="containerFilas"></div>
                 <div class="fila-totais" style="margin-top: 15px;">
                     <button class="btn-pdf" onclick="gerarPDF()">🖨️ Gerar PDF</button>
+                    <button class="btn-pdf" onclick="enviarWhatsApp()" style="background:#25d366; color:#000;">📲 Enviar no WhatsApp</button>
                     <button class="btn-excluir" onclick="limparFila()" style="padding:10px 16px;">🗑️ Limpar Fila</button>
                     <h3 id="textoTotalFila" style="font-size: 16px;">Total Geral: <span>R$ 0,00</span></h3>
                 </div>
@@ -1138,6 +1143,26 @@ body { overflow-x: hidden; }
                     <button class="btn-salvar" id="btnSalvarTaxas" onclick="salvarTaxas()">💾 Salvar taxas</button>
                 </div>
             </div>
+            <div class="layout-grid" style="margin-top:20px;">
+                <div class="card">
+                    <h2>🧮 Precificação</h2>
+                    <p style="color:var(--text-muted); font-size:13px; margin-top:0;">Multiplicadores de venda que aparecem em "Nova Peça". Orçamentos já salvos não mudam.</p>
+                    <div id="listaMultiplicadores"></div>
+                    <button class="btn-backup" onclick="adicionarLinhaMultiplicador()" style="width:100%; margin-bottom:15px;">➕ Adicionar multiplicador</button>
+                    <div class="form-row">
+                        <div class="form-group"><label for="cfgViaBaixa">🔴 Baixa abaixo de (R$/h)</label><input type="number" id="cfgViaBaixa" step="0.10" min="0"></div>
+                        <div class="form-group"><label for="cfgViaAlta">🟢 Alta acima de (R$/h)</label><input type="number" id="cfgViaAlta" step="0.10" min="0"></div>
+                    </div>
+                    <button class="btn-salvar" id="btnSalvarPrecificacao" onclick="salvarPrecificacao()">💾 Salvar precificação</button>
+                </div>
+                <div class="card">
+                    <h2>📦 Estoque e materiais</h2>
+                    <div class="form-group"><label for="cfgMateriais">Materiais (separados por vírgula)</label><input type="text" id="cfgMateriais" placeholder="PLA, PETG, Silk"></div>
+                    <div class="form-group"><label for="cfgEstoqueMinimo">Avisar quando um produto tiver até (un.)</label><input type="number" id="cfgEstoqueMinimo" min="0" step="1"></div>
+                    <button class="btn-salvar" id="btnSalvarEstoqueCfg" onclick="salvarConfigEstoque()">💾 Salvar</button>
+                </div>
+            </div>
+
             <div class="card" style="margin-top:20px;">
                 <h2>🖼️ Fotos e comprovantes</h2>
                 <p id="statusFotos" style="color:var(--text-muted); font-size:13px;"></p>
@@ -1174,9 +1199,9 @@ body { overflow-x: hidden; }
                 <div class="help-section">
                     <h3>5. Viabilidade por Hora</h3>
                     <ul style="color: var(--text-muted); font-size: 13px; margin: 5px 0 0 15px; line-height: 1.5;">
-                        <li><strong style="color: var(--danger);">🔴 Baixa:</strong> Menos de R$ 2,50/h.</li>
-                        <li><strong style="color: var(--warning);">🟡 Padrão:</strong> R$ 2,50 a R$ 6,00/h.</li>
-                        <li><strong style="color: var(--success);">🟢 Alta:</strong> Mais de R$ 6,00/h.</li>
+                        <li><strong style="color: var(--danger);">🔴 Baixa:</strong> Menos de <span class="viaBaixaTxt">R$ 2,50</span>/h.</li>
+                        <li><strong style="color: var(--warning);">🟡 Padrão:</strong> <span class="viaBaixaTxt">R$ 2,50</span> a <span class="viaAltaTxt">R$ 6,00</span>/h.</li>
+                        <li><strong style="color: var(--success);">🟢 Alta:</strong> Mais de <span class="viaAltaTxt">R$ 6,00</span>/h.</li>
                     </ul>
                 </div>
             </div>
@@ -1223,6 +1248,18 @@ body { overflow-x: hidden; }
             sem_taxa: { label: 'Dinheiro / Sem taxa', taxa: 0 }
         };
         
+        // Valores iniciais; os salvos em Ajustes (configuracoes/) substituem estes ao carregar.
+        window.config = {
+            multiplicadores: [
+                { valor: 3, nome: 'Peça Crua (Padrão)' }, { valor: 6, nome: 'Pintura Simples' }, { valor: 7, nome: 'Pintura Detalhada' },
+                { valor: 10, nome: 'Colecionável Premium' }, { valor: 1, nome: 'Preço de Custo (Protótipo)' }
+            ],
+            viabilidade: { baixa: 2.5, alta: 6 },
+            materiais: ['PLA', 'PETG', 'Silk', 'ABS', 'TPU'],
+            estoqueMinimo: 1,
+            ultimoBackup: null
+        };
+        window.configCarregada = false;
         window.impressoras = [];
         window.filamentos = [];
         window.idRoloEditando = null;
@@ -1339,6 +1376,7 @@ body { overflow-x: hidden; }
                 window.orcamentosSalvos = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarOrcamentos();
                 atualizarStatusFotos();
+                checarBackup();
             });
 
             db.ref('caixa').on('value', snap => {
@@ -1347,6 +1385,7 @@ body { overflow-x: hidden; }
                 renderizarCaixa();
                 renderizarRankingVendas();
                 atualizarStatusFotos();
+                checarBackup();
             });
 
             db.ref('fila').on('value', snap => {
@@ -1365,6 +1404,13 @@ body { overflow-x: hidden; }
             });
 
             db.ref('configuracoes/taxas').on('value', snap => aplicarTaxas(snap.val()));
+
+            db.ref('configuracoes').on('value', snap => aplicarConfig(snap.val() || {}));
+
+            db.ref('filaTelefone').on('value', snap => {
+                const campo = document.getElementById('telefoneClienteFila');
+                if (document.activeElement !== campo) campo.value = snap.val() || '';
+            });
 
             db.ref('estoque').on('value', snap => {
                 const data = snap.val();
@@ -1532,6 +1578,98 @@ body { overflow-x: hidden; }
             }
         }
 
+        // Garante que um valor antigo (ex: multiplicador removido) continue aparecendo ao editar.
+        function garantirOpcao(select, valor, texto) {
+            if (valor === undefined || valor === null || valor === '') return;
+            if (![...select.options].some(o => o.value === String(valor))) select.add(new Option(texto || String(valor), valor));
+            select.value = String(valor);
+        }
+
+        // Só mantém um material fora da lista se um produto/rolo antigo estiver sendo editado.
+        function preencherSelectMateriais(id, editando) {
+            const sel = document.getElementById(id), atual = sel.value;
+            sel.innerHTML = window.config.materiais.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+            if (editando) garantirOpcao(sel, atual);
+            else if (window.config.materiais.includes(atual)) sel.value = atual;
+        }
+
+        function aplicarConfig(c) {
+            const cfg = window.config;
+            if (Array.isArray(c.multiplicadores) && c.multiplicadores.length) cfg.multiplicadores = c.multiplicadores.filter(Boolean);
+            if (c.viabilidade && typeof c.viabilidade.baixa === 'number') cfg.viabilidade = c.viabilidade;
+            if (Array.isArray(c.materiais) && c.materiais.length) cfg.materiais = c.materiais.filter(Boolean);
+            if (typeof c.estoqueMinimo === 'number') cfg.estoqueMinimo = c.estoqueMinimo;
+            cfg.ultimoBackup = c.ultimoBackup || null;
+            window.configCarregada = true;
+
+            const sel = document.getElementById('multiplicador'), atual = sel.value;
+            sel.innerHTML = cfg.multiplicadores.map(m => `<option value="${m.valor}">${m.valor}x - ${esc(m.nome)}</option>`).join('');
+            if (atual) garantirOpcao(sel, atual, `${atual}x - (removido dos Ajustes)`);
+            preencherSelectMateriais('estMaterial', !!window.skuEditando); preencherSelectMateriais('rolMaterial', !!window.idRoloEditando);
+            document.querySelectorAll('.viaBaixaTxt').forEach(el => el.textContent = formatarMoeda(cfg.viabilidade.baixa));
+            document.querySelectorAll('.viaAltaTxt').forEach(el => el.textContent = formatarMoeda(cfg.viabilidade.alta));
+            renderizarAjustesExtras();
+            calcular(); renderizarEstoque(); checarBackup();
+        }
+
+        function renderizarAjustesExtras() {
+            const cfg = window.config;
+            document.getElementById('listaMultiplicadores').innerHTML = '';
+            cfg.multiplicadores.forEach(m => adicionarLinhaMultiplicador(m));
+            document.getElementById('cfgViaBaixa').value = cfg.viabilidade.baixa;
+            document.getElementById('cfgViaAlta').value = cfg.viabilidade.alta;
+            document.getElementById('cfgMateriais').value = cfg.materiais.join(', ');
+            document.getElementById('cfgEstoqueMinimo').value = cfg.estoqueMinimo;
+        }
+
+        function adicionarLinhaMultiplicador(m = { valor: '', nome: '' }) {
+            const linha = document.createElement('div');
+            linha.className = 'linha-mult';
+            linha.style.cssText = 'display:flex; gap:6px; align-items:center; margin-bottom:10px;';
+            linha.innerHTML = `<input type="number" class="mult-valor" value="${m.valor}" step="0.1" min="0" aria-label="Multiplicador" title="Multiplicador" style="flex:1; min-width:0;">
+                <input type="text" class="mult-nome" value="${esc(m.nome)}" placeholder="Ex: Pintura Simples" aria-label="Nome" style="flex:3; min-width:0;">
+                <button class="btn-remove-fila" onclick="this.parentElement.remove()" aria-label="Remover multiplicador">X</button>`;
+            document.getElementById('listaMultiplicadores').appendChild(linha);
+        }
+
+        function salvarPrecificacao() {
+            const mults = [...document.querySelectorAll('#listaMultiplicadores .linha-mult')].map(l => ({ valor: parseFloat(l.querySelector('.mult-valor').value), nome: l.querySelector('.mult-nome').value.trim() }));
+            if (!mults.length) { alert('Mantenha pelo menos um multiplicador.'); return; }
+            if (mults.some(m => isNaN(m.valor) || m.valor <= 0 || !m.nome)) { alert('Cada multiplicador precisa de um valor maior que zero e um nome.'); return; }
+            if (new Set(mults.map(m => m.valor)).size !== mults.length) { alert('Há dois multiplicadores com o mesmo valor.'); return; }
+            const baixa = parseFloat(document.getElementById('cfgViaBaixa').value), alta = parseFloat(document.getElementById('cfgViaAlta').value);
+            if (isNaN(baixa) || isNaN(alta) || baixa < 0 || alta < baixa) { alert('Faixas de viabilidade inválidas: "Alta" precisa ser maior ou igual a "Baixa".'); return; }
+            gravarComTrava('btnSalvarPrecificacao', { 'configuracoes/multiplicadores': mults, 'configuracoes/viabilidade': { baixa, alta } }, () => alert('Precificação salva!'));
+        }
+
+        function salvarConfigEstoque() {
+            const materiais = [...new Set(document.getElementById('cfgMateriais').value.split(',').map(m => m.trim()).filter(Boolean))];
+            const minimo = parseInt(document.getElementById('cfgEstoqueMinimo').value);
+            if (!materiais.length) { alert('Informe pelo menos um material.'); return; }
+            if (isNaN(minimo) || minimo < 0) { alert('Informe um número válido para o aviso de estoque.'); return; }
+            gravarComTrava('btnSalvarEstoqueCfg', { 'configuracoes/materiais': materiais, 'configuracoes/estoqueMinimo': minimo }, () => alert('Configurações salvas!'));
+        }
+
+        // --- LEMBRETE DE BACKUP ---
+        function checarBackup() {
+            const aviso = document.getElementById('avisoBackup');
+            let adiado = false;
+            try { adiado = sessionStorage.getItem('backupAdiado') === '1'; } catch (_) {}
+            const temDados = window.orcamentosSalvos.length + window.fluxoCaixa.length > 0;
+            const ultimo = window.config.ultimoBackup;
+            const dias = ultimo ? Math.floor((Date.now() - ultimo) / 86400000) : null;
+            const mostrar = window.configCarregada && temDados && !adiado && (dias === null || dias >= 7);
+            aviso.style.display = mostrar ? 'flex' : 'none';
+            if (mostrar) document.getElementById('textoAvisoBackup').innerHTML = dias === null
+                ? '💾 Ainda não há registro de backup. Guarde uma cópia dos seus dados no aparelho.'
+                : `💾 Seu último backup foi há <strong>${dias} dias</strong>.`;
+        }
+
+        function adiarBackup() {
+            try { sessionStorage.setItem('backupAdiado', '1'); } catch (_) {}
+            document.getElementById('avisoBackup').style.display = 'none';
+        }
+
         function salvarTaxas() {
             const updates = {};
             for (const m of ['mp_pix', 'mp_debito', 'mp_credito']) {
@@ -1657,7 +1795,7 @@ body { overflow-x: hidden; }
             window.skuEditando = null;
             ['estNome', 'estCor', 'estPreco', 'estCusto'].forEach(id => document.getElementById(id).value = '');
             document.getElementById('estQtd').value = '1';
-            document.getElementById('estMaterial').value = 'PLA';
+            document.getElementById('estMaterial').selectedIndex = 0;
             document.getElementById('tituloVariante').textContent = '📦 Cadastrar Variante / Produto';
             document.getElementById('rotuloQtdVariante').textContent = 'Qtd. Inicial Pronta';
             document.getElementById('btnSalvarVariante').innerHTML = '➕ Adicionar ao Estoque (SKU Automático)';
@@ -1684,6 +1822,13 @@ body { overflow-x: hidden; }
             if (!tb) return;
             tb.innerHTML = '';
 
+            const minimo = window.config.estoqueMinimo;
+            const acabando = window.estoqueSalvo.filter(i => (Number(i.stock) || 0) <= minimo);
+            const alerta = document.getElementById('alertaEstoque');
+            alerta.style.display = acabando.length ? 'block' : 'none';
+            alerta.innerHTML = acabando.length ? `⚠️ <strong>Estoque baixo:</strong> ${acabando.map(i => `${esc(i.nome)} ${esc(i.cor)} (${i.stock} un.)`).join(', ')}` : '';
+            atualizarBadgeEstoque();
+
             const pesquisa = normalizar(document.getElementById('pesquisaEstoque')?.value);
             let lista = window.estoqueSalvo;
             if (pesquisa) {
@@ -1703,7 +1848,7 @@ body { overflow-x: hidden; }
                         <td><strong>${esc(i.nome)}</strong></td>
                         <td>${esc(i.material)} - ${esc(i.cor)}</td>
                         <td>${formatarMoeda(i.preco)}${typeof i.custo === 'number' ? `<div style="font-size:11px; color:var(--text-muted);">Custo ${formatarMoeda(i.custo)}${i.preco > 0 ? ` · Margem ${Math.round((i.preco - i.custo) / i.preco * 100)}%` : ''}</div>` : ''}</td>
-                        <td><span style="font-size:16px; font-weight:bold; color:${i.stock > 0 ? 'var(--success)' : 'var(--danger)'};">${i.stock} un.</span></td>
+                        <td><span style="font-size:16px; font-weight:bold; color:${i.stock <= 0 ? 'var(--danger)' : (i.stock <= window.config.estoqueMinimo ? 'var(--warning)' : 'var(--success)')};">${i.stock} un.</span></td>
                         <td style="text-align:center;">
                             <button onclick="ajustarEstoque('${i.sku}', 1)" style="background:var(--success); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
                             <button onclick="ajustarEstoque('${i.sku}', -1)" style="background:var(--warning); color:#000; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">-</button>
@@ -1717,6 +1862,15 @@ body { overflow-x: hidden; }
         }
 
         // --- FILAMENTOS (ROLOS) ---
+        // ⚠️ no botão Estoque quando falta filamento ou produto.
+        function atualizarBadgeEstoque() {
+            const rolos = window.filamentos.filter(f => f.restante <= f.minimo).length;
+            const produtos = window.estoqueSalvo.filter(i => (Number(i.stock) || 0) <= window.config.estoqueMinimo).length;
+            const badge = document.getElementById('badge-filamento');
+            badge.style.display = rolos + produtos ? 'inline' : 'none';
+            badge.title = [rolos ? `${rolos} rolo(s) acabando` : '', produtos ? `${produtos} produto(s) com estoque baixo` : ''].filter(Boolean).join(' e ');
+        }
+
         function nomeRolo(f) { return `${f.material} ${f.cor}`; }
 
         function renderizarFilamentos() {
@@ -1724,7 +1878,7 @@ body { overflow-x: hidden; }
             const alerta = document.getElementById('alertaFilamento');
             alerta.style.display = baixos.length ? 'block' : 'none';
             alerta.innerHTML = baixos.length ? `⚠️ <strong>Repor:</strong> ${baixos.map(f => `${esc(nomeRolo(f))} (${Math.round(f.restante)} g)`).join(', ')}` : '';
-            document.getElementById('badge-filamento').style.display = baixos.length ? 'inline' : 'none';
+            atualizarBadgeEstoque();
 
             const tb = document.getElementById('tabelaFilamentos');
             if (!window.filamentos.length) { tb.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#777; padding:20px;">Nenhum rolo cadastrado.</td></tr>'; return; }
@@ -1788,7 +1942,7 @@ body { overflow-x: hidden; }
 
         function cancelarEdicaoRolo() {
             window.idRoloEditando = null;
-            document.getElementById('rolMaterial').value = 'PLA';
+            document.getElementById('rolMaterial').selectedIndex = 0;
             document.getElementById('rolCor').value = '';
             document.getElementById('rolPeso').value = '1000';
             document.getElementById('rolPreco').value = '';
@@ -1971,8 +2125,8 @@ body { overflow-x: hidden; }
             if (tempoTotalLote > 0) {
                 const lHora = lucroLiquido / tempoTotalLote;
                 const b = document.getElementById('badgeViabilidade'); const txt = document.getElementById('textoViabilidade');
-                if (lHora < 2.5) { b.className = "via-badge via-red"; b.innerHTML = "🔴 Baixa"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "red"; tagVia = "Baixa"; } 
-                else if (lHora <= 6.0) { b.className = "via-badge via-yellow"; b.innerHTML = "🟡 Padrão"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "yellow"; tagVia = "Padrão"; } 
+                if (lHora < window.config.viabilidade.baixa) { b.className = "via-badge via-red"; b.innerHTML = "🔴 Baixa"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "red"; tagVia = "Baixa"; } 
+                else if (lHora <= window.config.viabilidade.alta) { b.className = "via-badge via-yellow"; b.innerHTML = "🟡 Padrão"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "yellow"; tagVia = "Padrão"; } 
                 else { b.className = "via-badge via-green"; b.innerHTML = "🟢 Alta"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "green"; tagVia = "Alta"; }
             } else {
                 const b = document.getElementById('badgeViabilidade');
@@ -2027,7 +2181,7 @@ body { overflow-x: hidden; }
             window.idEditando = id; document.getElementById('nomePeca').value = o.nome; window.imagemBase64Atual = null; document.getElementById('fotoPeca').value = '';
             document.getElementById('avisoImagem').style.display = (o.imagem || o.fotoEm) ? 'block' : 'none';
             if (o.dados.raw) {
-                document.getElementById('precoFilamento').value = o.dados.raw.precoFilamento; document.getElementById('peso').value = o.dados.raw.peso; document.getElementById('horas').value = o.dados.raw.horas; document.getElementById('minutos').value = o.dados.raw.minutos; document.getElementById('multiplicador').value = o.dados.raw.multiplicador; document.getElementById('taxaExtra').value = o.dados.raw.taxaExtra; document.getElementById('altoRisco').checked = o.dados.raw.altoRisco;
+                document.getElementById('precoFilamento').value = o.dados.raw.precoFilamento; document.getElementById('peso').value = o.dados.raw.peso; document.getElementById('horas').value = o.dados.raw.horas; document.getElementById('minutos').value = o.dados.raw.minutos; garantirOpcao(document.getElementById('multiplicador'), o.dados.raw.multiplicador, `${o.dados.raw.multiplicador}x - (removido dos Ajustes)`); document.getElementById('taxaExtra').value = o.dados.raw.taxaExtra; document.getElementById('altoRisco').checked = o.dados.raw.altoRisco;
                 document.getElementById('qtdLote').value = o.dados.raw.qtdLote || 1; document.getElementById('descontoLote').value = o.dados.raw.descontoLote || 0;
             }
             document.getElementById('btnSalvarGeral').innerHTML = "🔄 Atualizar"; document.getElementById('btnCancelarEdicao').style.display = "block";
@@ -2065,6 +2219,9 @@ body { overflow-x: hidden; }
                 const pesoUnit = parseFloat(o.dados.raw?.peso);
                 const itemFila = { filaId: novo.key, nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q };
                 if (pesoUnit > 0) itemFila.pesoUnit = pesoUnit;
+                const tempoUnit = (parseFloat(o.dados.raw?.horas) || 0) + (parseFloat(o.dados.raw?.minutos) || 0) / 60;
+                if (tempoUnit > 0) itemFila.tempoUnit = tempoUnit;
+                itemFila.criadoEm = Date.now();
                 novo.set(itemFila)
                     .catch(err => alert('Erro ao adicionar à Fila: ' + err.message));
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
@@ -2081,25 +2238,110 @@ body { overflow-x: hidden; }
 
         function limparFila() {
             if (window.filaItens.length === 0) { alert('A fila já está vazia.'); return; }
-            if (!confirm(`Remover os ${window.filaItens.length} item(ns) da fila e o nome do cliente?`)) return;
-            db.ref().update({ fila: null, filaCliente: null }).catch(err => alert('Erro ao limpar: ' + err.message));
+            if (!confirm(`Remover os ${window.filaItens.length} item(ns) da fila e os dados do cliente?`)) return;
+            db.ref().update({ fila: null, filaCliente: null, filaTelefone: null }).catch(err => alert('Erro ao limpar: ' + err.message));
+        }
+
+        function formatarHoras(h) {
+            const min = Math.round(h * 60);
+            return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+        }
+
+        function formatarPrevisao(ms) {
+            const d = new Date(ms), hoje = new Date();
+            const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const diaD = obterDataLocalISO(d), diaH = obterDataLocalISO(hoje);
+            const amanha = obterDataLocalISO(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1));
+            if (diaD === diaH) return `hoje às ${hora}`;
+            if (diaD === amanha) return `amanhã às ${hora}`;
+            return `${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} às ${hora}`;
+        }
+
+        // Horas que faltam para um item (null = tempo desconhecido, itens antigos).
+        function horasRestantesItem(i, agora) {
+            if (!i.tempoUnit) return null;
+            const total = i.tempoUnit * i.qtd;
+            return i.status === 'imprimindo' ? Math.max(0, total - (agora - i.inicio) / 3600000) : total;
         }
 
         function renderizarFila() {
-            const c = document.getElementById('containerFilas'); c.innerHTML = ''; document.getElementById('badge-fila').innerText = window.filaItens.length;
+            const c = document.getElementById('containerFilas'); document.getElementById('badge-fila').innerText = window.filaItens.length;
             if (window.filaItens.length === 0) { c.innerHTML = '<div class="empty-state">A fila está vazia.</div>'; document.getElementById('textoTotalFila').innerHTML = `Total Geral: <span>R$ 0,00</span>`; return; }
 
+            const agora = Date.now();
             const mqs = [...new Set(window.filaItens.map(i => i.maquina))]; let total = 0;
             let html = '';
             mqs.forEach(mq => {
-                const itens = window.filaItens.filter(i => i.maquina === mq); let sub = 0;
-                let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${esc(mq)}</h3><div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
-                itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td style="white-space:nowrap;"><button class="btn-doc" onclick="abrirConsumo('${i.filaId}')" title="Impresso: descontar filamento" aria-label="Marcar como impresso" style="margin-right:4px;">✅</button><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')" aria-label="Remover da fila">X</button></td></tr>`; });
+                // Imprimindo primeiro; depois na ordem em que entraram na fila.
+                const itens = window.filaItens.filter(i => i.maquina === mq)
+                    .sort((a, b) => (b.status === 'imprimindo') - (a.status === 'imprimindo') || (a.criadoEm || 0) - (b.criadoEm || 0));
+                let sub = 0, horas = 0, semTempo = 0;
+                itens.forEach(i => { const h = horasRestantesItem(i, agora); if (h === null) semTempo++; else horas += h; });
+                const previsao = horas > 0 ? `⏱️ Restam ~${formatarHoras(horas)} · termina ${formatarPrevisao(agora + horas * 3600000)}` : (semTempo ? '' : '⏱️ Tudo pronto para retirar');
+                const avisoSemTempo = semTempo ? ` <span style="opacity:.8;">(+${semTempo} item(ns) sem tempo cadastrado)</span>` : '';
+
+                let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${esc(mq)}</h3>${previsao || avisoSemTempo ? `<div style="padding:8px 12px; background:#1e1e1e; font-size:13px; color:var(--text-main);">${previsao}${avisoSemTempo}</div>` : ''}<div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
+                itens.forEach(i => {
+                    sub += i.subtotal; total += i.subtotal;
+                    const rest = horasRestantesItem(i, agora);
+                    let status;
+                    if (i.status === 'imprimindo') status = `<span style="color:var(--success);">🟢 Imprimindo${rest !== null ? (rest > 0 ? ` · termina ${formatarPrevisao(agora + rest * 3600000)}` : ' · deve ter terminado') : ''}</span>`;
+                    else status = `<span style="color:var(--text-muted);">⏳ Aguardando${rest !== null ? ` · ${formatarHoras(rest)}` : ''}</span>`;
+                    const botaoStatus = i.status === 'imprimindo'
+                        ? `<button class="btn-doc" onclick="pararImpressao('${i.filaId}')" title="Voltar para aguardando" aria-label="Voltar para aguardando" style="background:#555; margin-right:4px;">⏹</button>`
+                        : `<button class="btn-doc" onclick="iniciarImpressao('${i.filaId}')" title="Começar a imprimir" aria-label="Começar a imprimir" style="background:#555; margin-right:4px;">▶️</button>`;
+                    h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}<div style="font-size:11px; margin-top:2px;">${status}</div></td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td style="white-space:nowrap;">${botaoStatus}<button class="btn-doc" onclick="concluirItemFila('${i.filaId}')" title="Impresso" aria-label="Marcar como impresso" style="margin-right:4px;">✅</button><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')" aria-label="Remover da fila">X</button></td></tr>`;
+                });
                 h += `</tbody></table></div><div style="padding: 12px; text-align: right; background: #1e1e1e; font-size: 14px;">Subtotal: <strong style="color: var(--accent);">${formatarMoeda(sub)}</strong></div></div>`;
                 html += h;
             });
             c.innerHTML = html;
             document.getElementById('textoTotalFila').innerHTML = `Total Geral: <span>${formatarMoeda(total)}</span>`;
+        }
+
+        // Atualiza a previsão a cada minuto enquanto a Fila estiver aberta.
+        setInterval(() => {
+            if (document.getElementById('tab-fila').style.display === 'block' && window.filaItens.some(i => i.status === 'imprimindo')) renderizarFila();
+        }, 60000);
+
+        function iniciarImpressao(fId) {
+            db.ref('fila/' + fId).update({ status: 'imprimindo', inicio: Date.now() }).catch(err => alert('Erro: ' + err.message));
+        }
+
+        function pararImpressao(fId) {
+            db.ref('fila/' + fId).update({ status: null, inicio: null }).catch(err => alert('Erro: ' + err.message));
+        }
+
+        // Com rolos cadastrados, desconta o filamento; sem rolos, só tira da Fila.
+        function concluirItemFila(fId) {
+            if (window.filamentos.length) { abrirConsumo(fId); return; }
+            const item = window.filaItens.find(i => i.filaId === fId); if (!item) return;
+            if (confirm(`Marcar "${item.qtd}x ${item.nome}" como impresso e tirar da Fila?\n\nDica: cadastre seus rolos em Estoque → Filamentos para descontar o filamento usado.`)) removerDaFila(fId);
+        }
+
+        // --- ORÇAMENTO PELO WHATSAPP ---
+        function salvarTelefoneFila() {
+            db.ref('filaTelefone').set(document.getElementById('telefoneClienteFila').value.trim()).catch(err => alert('Erro ao salvar o telefone: ' + err.message));
+        }
+
+        // Aceita (67) 99999-9999, 67999999999 ou +55 67 99999-9999. Retorna '' se não der para usar.
+        function numeroWhatsApp(txt) {
+            let n = String(txt || '').replace(/\D/g, '');
+            if (n.length === 10 || n.length === 11) n = '55' + n;
+            return (n.length === 12 || n.length === 13) && n.startsWith('55') ? n : '';
+        }
+
+        function enviarWhatsApp() {
+            if (window.filaItens.length === 0) { alert('A Fila está vazia.'); return; }
+            const telTxt = document.getElementById('telefoneClienteFila').value.trim();
+            const numero = numeroWhatsApp(telTxt);
+            if (telTxt && !numero) { alert('Número de WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999, ou deixe em branco para escolher o contato no WhatsApp.'); return; }
+            const cliente = document.getElementById('nomeClienteFila').value.trim();
+            const total = window.filaItens.reduce((s, i) => s + i.subtotal, 0);
+            const linhas = [...window.filaItens].sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0)).map(i => `• ${i.qtd}x ${i.nome} — ${formatarMoeda(i.subtotal)}`);
+            const texto = ['*Orçamento — CiA Collectibles 3D*', cliente ? `Cliente: ${cliente}` : '', `Data: ${new Date().toLocaleDateString('pt-BR')}`, '', ...linhas, '', `*Total: ${formatarMoeda(total)}*`, '',
+                'Orçamento válido por 15 dias. O tempo de produção inicia após a confirmação do pedido.'].filter((l, idx) => l !== '' || idx > 2).join('\n').replace(/\u00a0/g, ' ');
+            window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, '_blank');
         }
         
         function gerarPDF() {
@@ -2735,10 +2977,12 @@ body { overflow-x: hidden; }
             try {
                 const imagens = (await db.ref('imagens').once('value')).val() || {};
                 const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
-                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, taxas, imagens };
+                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, taxas, imagens,
+                    configuracoes: { multiplicadores: window.config.multiplicadores, viabilidade: window.config.viabilidade, materiais: window.config.materiais, estoqueMinimo: window.config.estoqueMinimo } };
                 const url = URL.createObjectURL(new Blob([JSON.stringify(completo)], { type: "application/json" }));
                 const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
+                db.ref('configuracoes/ultimoBackup').set(Date.now()).catch(() => {});
                 return true;
             } catch (err) { alert('Erro ao gerar o backup: ' + err.message); return false; }
         }
@@ -2759,6 +3003,7 @@ body { overflow-x: hidden; }
                     juntar('orcamentos', obj.orcamentos, 'id'); juntar('caixa', obj.caixa, 'id'); juntar('impressoras', obj.impressoras, 'id');
                     juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id');
                     if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
+                    ['multiplicadores', 'viabilidade', 'materiais', 'estoqueMinimo'].forEach(k => { if (obj.configuracoes?.[k] !== undefined) gravacoes.push(['configuracoes/' + k, obj.configuracoes[k]]); });
                     if (!gravacoes.length) throw new Error('vazio');
                 } catch (_) { alert('Arquivo inválido. Nada foi alterado.'); return; }
                 if (!window.nuvemConectada) { alert('Conecte-se à internet para restaurar.'); return; }
