@@ -326,7 +326,7 @@ body { overflow-x: hidden; }
         top: 0;
         z-index: 100;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
         width: 100%;
         margin: 0 0 12px;
@@ -357,6 +357,7 @@ body { overflow-x: hidden; }
     }
 
     .tab-nav .tab-btn:active { transform: scale(.98); }
+    .tab-nav .tab-btn:last-child { grid-column: 1 / -1; }
     .badge { font-size: 10px; padding: 2px 5px; }
 
     .tab-content { min-width: 0; width: 100%; }
@@ -690,6 +691,7 @@ body { overflow-x: hidden; }
             <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque</button>
             <button class="tab-btn" id="btn-tab-fila" onclick="abrirAba('tab-fila')">📋 Fila <span class="badge" id="badge-fila">0</span></button>
             <button class="tab-btn" id="btn-tab-caixa" onclick="abrirAba('tab-caixa')">📊 Caixa</button>
+            <button class="tab-btn" id="btn-tab-config" onclick="abrirAba('tab-config')">⚙️ Ajustes</button>
             <button class="tab-btn" id="btn-tab-ajuda" onclick="abrirAba('tab-ajuda')">📖 Ajuda</button>
         </div>
 
@@ -850,7 +852,7 @@ body { overflow-x: hidden; }
                             <input type="number" id="estQtd" value="1" min="0">
                         </div>
                     </div>
-                    <button class="btn-salvar" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
+                    <button class="btn-salvar" id="btnSalvarVariante" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
                 </div>
 
                 <div class="card">
@@ -922,11 +924,12 @@ body { overflow-x: hidden; }
                 <p style="color: var(--text-muted); margin-bottom: 12px; font-size: 13px;">Organizadas automaticamente por máquina.</p>
                 <div class="form-group" style="max-width: 100%; margin-bottom: 20px;">
                     <label>Nome do Cliente / Projeto (PDF)</label>
-                    <input type="text" id="nomeClienteFila" placeholder="Ex: João - Encomenda">
+                    <input type="text" id="nomeClienteFila" placeholder="Ex: João - Encomenda" onchange="salvarClienteFila()">
                 </div>
                 <div id="containerFilas"></div>
                 <div class="fila-totais" style="margin-top: 15px;">
                     <button class="btn-pdf" onclick="gerarPDF()">🖨️ Gerar PDF</button>
+                    <button class="btn-excluir" onclick="limparFila()" style="padding:10px 16px;">🗑️ Limpar Fila</button>
                     <h3 id="textoTotalFila" style="font-size: 16px;">Total Geral: <span>R$ 0,00</span></h3>
                 </div>
             </div>
@@ -1052,6 +1055,31 @@ body { overflow-x: hidden; }
             </div>
         </div>
 
+        <!-- ABA: Configurações -->
+        <div id="tab-config" class="tab-content">
+            <div class="layout-grid">
+                <div class="card">
+                    <h2>🖨️ Impressoras</h2>
+                    <p style="color:var(--text-muted); font-size:13px; margin-top:0;">O custo por hora entra no cálculo dos próximos orçamentos. Os já salvos não mudam, a menos que você os edite.</p>
+                    <div id="listaImpressoras"></div>
+                    <button class="btn-backup" onclick="adicionarImpressoraNova()" style="width:100%;">➕ Adicionar impressora</button>
+                </div>
+                <div class="card">
+                    <h2>💳 Taxas do Mercado Pago</h2>
+                    <p style="color:var(--text-muted); font-size:13px; margin-top:0;">Valem para novas vendas. Confira os percentuais no seu aplicativo do Mercado Pago.</p>
+                    <div class="form-group"><label for="taxa_mp_pix">Pix (%)</label><input type="number" id="taxa_mp_pix" step="0.01" min="0" max="100"></div>
+                    <div class="form-group"><label for="taxa_mp_debito">Débito (%)</label><input type="number" id="taxa_mp_debito" step="0.01" min="0" max="100"></div>
+                    <div class="form-group"><label for="taxa_mp_credito">Crédito à vista (%)</label><input type="number" id="taxa_mp_credito" step="0.01" min="0" max="100"></div>
+                    <button class="btn-salvar" id="btnSalvarTaxas" onclick="salvarTaxas()">💾 Salvar taxas</button>
+                </div>
+            </div>
+            <div class="card" style="margin-top:20px;">
+                <h2>🖼️ Fotos e comprovantes</h2>
+                <p id="statusFotos" style="color:var(--text-muted); font-size:13px;"></p>
+                <button class="btn-backup import" id="btnOtimizarFotos" onclick="otimizarFotos()" style="width:100%; display:none;">⚡ Otimizar fotos antigas</button>
+            </div>
+        </div>
+
         <!-- ABA 6: Ajuda -->
         <div id="tab-ajuda" class="tab-content">
             <div class="card">
@@ -1122,8 +1150,7 @@ body { overflow-x: hidden; }
         window.salvandoCaixa = false; // Trava contra clique duplo no Caixa
         window.nuvemConectada = false;
 
-        // Taxas padrão Mercado Pago Point (faixa de faturamento até R$ 3 mil/mês).
-        // Se sua faixa mudar, altere somente estes percentuais.
+        // Taxas iniciais. As salvas na aba Ajustes substituem estas ao carregar.
         const TAXAS_MERCADO_PAGO = {
             mp_pix: { label: 'Mercado Pago - Pix', taxa: 0.49 },
             mp_debito: { label: 'Mercado Pago - Débito', taxa: 1.99 },
@@ -1206,6 +1233,7 @@ body { overflow-x: hidden; }
                     window.impressoras.forEach(imp => db.ref('impressoras/' + imp.id).set(imp));
                 }
                 carregarImpressoras(); 
+                renderizarImpressorasConfig();
                 calcular();
             });
 
@@ -1213,6 +1241,7 @@ body { overflow-x: hidden; }
                 const data = snap.val();
                 window.orcamentosSalvos = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarOrcamentos();
+                atualizarStatusFotos();
             });
 
             db.ref('caixa').on('value', snap => {
@@ -1220,7 +1249,20 @@ body { overflow-x: hidden; }
                 window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarCaixa();
                 renderizarRankingVendas();
+                atualizarStatusFotos();
             });
+
+            db.ref('fila').on('value', snap => {
+                window.filaItens = Object.values(snap.val() || {});
+                renderizarFila();
+            });
+
+            db.ref('filaCliente').on('value', snap => {
+                const campo = document.getElementById('nomeClienteFila');
+                if (document.activeElement !== campo) campo.value = snap.val() || '';
+            });
+
+            db.ref('configuracoes/taxas').on('value', snap => aplicarTaxas(snap.val()));
 
             db.ref('estoque').on('value', snap => {
                 const data = snap.val();
@@ -1229,6 +1271,181 @@ body { overflow-x: hidden; }
                 atualizarDropdownVendaEstoque();
                 renderizarRankingVendas();
             });
+        }
+
+        // Evita que < > & ou aspas em nomes e descrições quebrem a tela.
+        function esc(txt) {
+            return String(txt ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // Grava travando o botão contra clique duplo. Sem internet, conclui na hora:
+        // o Firebase guarda o envio e só confirma quando a conexão voltar.
+        function gravarComTrava(botaoId, updates, aoConcluir) {
+            const botao = document.getElementById(botaoId);
+            if (botao.disabled) return;
+            const envio = db.ref().update(updates);
+            if (!window.nuvemConectada) {
+                envio.catch(err => alert('Erro ao salvar: ' + err.message));
+                aoConcluir();
+                alert('Você está sem internet. Será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
+                return;
+            }
+            const texto = botao.innerHTML;
+            botao.disabled = true; botao.innerHTML = '⏳ Salvando...';
+            const liberar = () => { botao.disabled = false; botao.innerHTML = texto; };
+            envio.then(() => { liberar(); aoConcluir(); }, err => { liberar(); alert('Erro ao salvar: ' + err.message); });
+        }
+
+        // --- FOTOS E COMPROVANTES ---
+        // Ficam em imagens/orcamentos/{id} e imagens/caixa/{id}, separadas dos registros, e só
+        // são baixadas quando aparecem na tela. O registro guarda a data da foto (fotoEm/anexoEm).
+        // Registros antigos, com a imagem embutida, continuam funcionando.
+        window.cacheFotos = new Map();
+        window.observadorFotos = null;
+        window.fotosProcessando = 0;
+
+        function reduzirImagem(file, maximo) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    const escala = Math.min(1, maximo / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * escala)); canvas.height = Math.max(1, Math.round(img.height * escala));
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    URL.revokeObjectURL(url);
+                    resolve(canvas.toDataURL('image/jpeg', 0.7));
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('formato não suportado')); };
+                img.src = url;
+            });
+        }
+
+        // Lê a foto do campo. Se outra foto for escolhida antes de terminar, vale a última.
+        async function carregarFotoDoCampo(evento, maximo, guardar) {
+            const campo = evento.target, file = campo.files[0];
+            guardar(null);
+            if (!file) return;
+            window.fotosProcessando++;
+            try {
+                const dados = await reduzirImagem(file, maximo);
+                if (campo.files[0] === file) guardar(dados);
+            } catch (_) {
+                if (campo.files[0] === file) campo.value = '';
+                alert('Não foi possível ler esta foto. Use uma imagem JPG ou PNG.');
+            } finally { window.fotosProcessando--; }
+        }
+
+        function fotoAindaProcessando() {
+            if (window.fotosProcessando > 0) { alert('A foto ainda está sendo preparada. Tente de novo em um instante.'); return true; }
+            return false;
+        }
+
+        function observarFotosGaleria() {
+            if (window.observadorFotos) window.observadorFotos.disconnect();
+            window.observadorFotos = new IntersectionObserver(entradas => {
+                entradas.filter(e => e.isIntersecting).forEach(e => {
+                    window.observadorFotos.unobserve(e.target);
+                    const { foto, versao } = e.target.dataset, chave = `${foto}:${versao}`;
+                    db.ref('imagens/orcamentos/' + foto).once('value').then(snap => {
+                        const dados = snap.val();
+                        if (!dados) { e.target.textContent = 'Sem Foto'; return; }
+                        window.cacheFotos.set(chave, dados);
+                        const img = document.createElement('img');
+                        img.className = 'saved-card-img'; img.src = dados;
+                        e.target.replaceWith(img);
+                    }).catch(() => { e.target.textContent = 'Foto indisponível'; });
+                });
+            }, { rootMargin: '300px' });
+            document.querySelectorAll('#gridOrcamentos [data-foto]').forEach(el => window.observadorFotos.observe(el));
+        }
+
+        function listarFotosAntigas() {
+            return [
+                ...window.orcamentosSalvos.filter(o => o.imagem).map(o => ({ no: 'orcamentos', id: o.id, campo: 'imagem', marca: 'fotoEm' })),
+                ...window.fluxoCaixa.filter(t => t.anexo).map(t => ({ no: 'caixa', id: t.id, campo: 'anexo', marca: 'anexoEm' }))
+            ];
+        }
+
+        function atualizarStatusFotos() {
+            if (window.otimizandoFotos) return;
+            const n = listarFotosAntigas().length;
+            document.getElementById('statusFotos').textContent = n
+                ? `${n} foto(s) no formato antigo são baixadas toda vez que o sistema abre. Otimize para que sejam carregadas só quando aparecerem na tela. Um backup será baixado antes.`
+                : 'Tudo certo: as fotos são carregadas só quando aparecem na tela.';
+            document.getElementById('btnOtimizarFotos').style.display = n ? 'block' : 'none';
+        }
+
+        async function otimizarFotos() {
+            if (window.otimizandoFotos) return;
+            if (!window.nuvemConectada) { alert('Conecte-se à internet para otimizar as fotos.'); return; }
+            const pendentes = listarFotosAntigas();
+            if (!confirm(`Otimizar ${pendentes.length} foto(s)?\n\nAntes, recarregue o sistema nos outros aparelhos que você usa: a versão antiga não mostra fotos otimizadas.\n\nUm backup completo será baixado primeiro.`)) return;
+            if (!await exportarBackup()) return;
+
+            const status = document.getElementById('statusFotos'), botao = document.getElementById('btnOtimizarFotos');
+            window.otimizandoFotos = true; botao.disabled = true;
+            let feitas = 0, erro = null;
+            try {
+                for (const p of pendentes) {
+                    const lista = p.no === 'caixa' ? window.fluxoCaixa : window.orcamentosSalvos;
+                    const dados = lista.find(x => x.id === p.id)?.[p.campo];
+                    if (!dados) continue;
+                    // Uma gravação só por foto: ou muda de lugar por completo, ou nada muda.
+                    await db.ref().update({ [`imagens/${p.no}/${p.id}`]: dados, [`${p.no}/${p.id}/${p.campo}`]: null, [`${p.no}/${p.id}/${p.marca}`]: Date.now() });
+                    feitas++;
+                    status.textContent = `Otimizando... ${feitas} de ${pendentes.length}. Não feche esta página.`;
+                }
+            } catch (err) { erro = err; }
+            window.otimizandoFotos = false; botao.disabled = false;
+            atualizarStatusFotos();
+            alert(erro ? `Parou em ${feitas} de ${pendentes.length}: ${erro.message}\n\nNenhuma foto foi perdida. Você pode tentar de novo.` : `${feitas} foto(s) otimizada(s) com sucesso!`);
+        }
+
+        // --- CONFIGURAÇÕES ---
+        function renderizarImpressorasConfig() {
+            document.getElementById('listaImpressoras').innerHTML = window.impressoras.map(i => `
+                <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
+                    <input type="text" id="impNome-${i.id}" value="${esc(i.nome)}" aria-label="Nome da impressora" style="flex:2; min-width:0;">
+                    <input type="number" id="impValor-${i.id}" value="${i.valor}" step="0.01" min="0" aria-label="Custo por hora em reais" title="R$ por hora" style="flex:1; min-width:0;">
+                    <button class="btn-doc" onclick="salvarImpressora(${i.id})" aria-label="Salvar impressora">💾</button>
+                    <button class="btn-remove-fila" onclick="excluirImpressora(${i.id})" aria-label="Excluir impressora">X</button>
+                </div>`).join('');
+        }
+
+        function salvarImpressora(id) {
+            const nome = document.getElementById('impNome-' + id).value.trim();
+            const valor = parseFloat(document.getElementById('impValor-' + id).value);
+            if (!nome || isNaN(valor) || valor < 0) { alert('Informe o nome e um custo por hora válido.'); return; }
+            db.ref('impressoras/' + id).update({ nome, valor }).then(() => alert('Impressora atualizada!')).catch(err => alert('Erro ao salvar: ' + err.message));
+        }
+
+        function excluirImpressora(id) {
+            const imp = window.impressoras.find(i => i.id === id); if (!imp) return;
+            if (window.impressoras.length === 1) { alert('É preciso manter pelo menos uma impressora.'); return; }
+            if (confirm(`Excluir a impressora "${imp.nome}"? Os orçamentos já salvos continuam iguais.`)) {
+                db.ref('impressoras/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+            }
+        }
+
+        function salvarTaxas() {
+            const updates = {};
+            for (const m of ['mp_pix', 'mp_debito', 'mp_credito']) {
+                const taxa = parseFloat(document.getElementById('taxa_' + m).value);
+                if (isNaN(taxa) || taxa < 0 || taxa >= 100) { alert(`Taxa inválida em "${TAXAS_MERCADO_PAGO[m].label}".`); return; }
+                updates['configuracoes/taxas/' + m] = taxa;
+            }
+            gravarComTrava('btnSalvarTaxas', updates, () => alert('Taxas salvas! Valem para as próximas vendas.'));
+        }
+
+        function aplicarTaxas(taxas) {
+            ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => {
+                if (typeof taxas?.[m] === 'number') TAXAS_MERCADO_PAGO[m].taxa = taxas[m];
+                document.getElementById('taxa_' + m).value = TAXAS_MERCADO_PAGO[m].taxa;
+            });
+            atualizarResumoTaxaCaixa();
         }
 
         function formatarMoeda(valor) { return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
@@ -1289,14 +1506,12 @@ body { overflow-x: hidden; }
                 stock: qtd
             };
 
-            db.ref('estoque/' + sku).set(novaVariante).then(() => {
+            gravarComTrava('btnSalvarVariante', { ['estoque/' + sku]: novaVariante }, () => {
                 document.getElementById('estNome').value = '';
                 document.getElementById('estCor').value = '';
                 document.getElementById('estPreco').value = '';
                 document.getElementById('estQtd').value = '1';
                 alert(`Variante cadastrada com sucesso! SKU gerado: ${sku}`);
-            }).catch(err => {
-                alert("Erro ao salvar no Firebase: " + err.message);
             });
         }
 
@@ -1335,8 +1550,8 @@ body { overflow-x: hidden; }
                 html += `
                     <tr>
                         <td><code style="color:var(--accent); font-weight:bold; font-size:15px;">${i.sku}</code></td>
-                        <td><strong>${i.nome}</strong></td>
-                        <td>${i.material} - ${i.cor}</td>
+                        <td><strong>${esc(i.nome)}</strong></td>
+                        <td>${esc(i.material)} - ${esc(i.cor)}</td>
                         <td>${formatarMoeda(i.preco)}</td>
                         <td><span style="font-size:16px; font-weight:bold; color:${i.stock > 0 ? 'var(--success)' : 'var(--danger)'};">${i.stock} un.</span></td>
                         <td style="text-align:center;">
@@ -1355,7 +1570,7 @@ body { overflow-x: hidden; }
             if (!sel) return;
             let optionsHtml = '<option value="">-- Selecionar do Estoque --</option>';
             window.estoqueSalvo.forEach(i => {
-                optionsHtml += `<option value="${i.sku}">${i.sku} - ${i.nome} (${i.material} / ${i.cor}) [Disponível: ${i.stock}]</option>`;
+                optionsHtml += `<option value="${i.sku}">${esc(i.sku)} - ${esc(i.nome)} (${esc(i.material)} / ${esc(i.cor)}) [Disponível: ${i.stock}]</option>`;
             });
             sel.innerHTML = optionsHtml;
         }
@@ -1375,8 +1590,8 @@ body { overflow-x: hidden; }
         function selecionarProdutoEstoqueDropdown() {
             const sku = document.getElementById('vendaSelectProduto').value;
             const skuInput = document.getElementById('vendaSkuInput');
+            skuInput.value = sku; // Sem produto escolhido, limpa o SKU para não dar baixa por engano
             if (sku) {
-                skuInput.value = sku;
                 const item = window.estoqueSalvo.find(i => i.sku === sku);
                 if (item) {
                     preencherDadosVendaItem(item);
@@ -1404,12 +1619,19 @@ body { overflow-x: hidden; }
         // --- FIM DO MÓDULO DE ESTOQUE ---
 
         function carregarImpressoras() {
-            const select = document.getElementById('impressora'); 
-            const valorAtual = select.value;
-            let html = '';
-            window.impressoras.forEach(imp => { html += `<option value="${imp.valor}" data-nome="${imp.nome}">${imp.nome} (R$ ${imp.valor.toFixed(2).replace('.',',')}/h)</option>`; });
-            select.innerHTML = html;
-            if(valorAtual && [...select.options].some(o => o.value === valorAtual)) { select.value = valorAtual; }
+            const select = document.getElementById('impressora');
+            const idAtual = select.value;
+            // O valor da opção é o ID: duas impressoras podem ter o mesmo custo por hora.
+            select.innerHTML = window.impressoras.map(imp => `<option value="${imp.id}">${esc(imp.nome)} (R$ ${Number(imp.valor).toFixed(2).replace('.', ',')}/h)</option>`).join('');
+            if (idAtual && window.impressoras.some(i => String(i.id) === idAtual)) select.value = idAtual;
+        }
+
+        // Orçamentos antigos guardavam só o custo e o nome da máquina.
+        function localizarImpressora(dados) {
+            const l = window.impressoras;
+            return l.find(i => i.id === dados.raw?.impressoraId)
+                || l.find(i => i.nome === dados.maquinaNome)
+                || (dados.raw?.impressoraId ? undefined : l.find(i => String(i.valor) === String(dados.raw?.impressora)));
         }
 
         function adicionarImpressoraNova() {
@@ -1422,29 +1644,17 @@ body { overflow-x: hidden; }
         }
 
         function processarImagem(evento) {
-            const file = evento.target.files[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas'); const t = 400; let w = img.width; let h = img.height;
-                    if (w > h && w > t) { h *= t / w; w = t; } else if (h > t) { w *= t / h; h = t; }
-                    canvas.width = w; canvas.height = h;
-                    const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
-                    window.imagemBase64Atual = canvas.toDataURL('image/jpeg', 0.7); 
-                }
-                img.src = e.target.result;
-            }
-            reader.readAsDataURL(file);
+            carregarFotoDoCampo(evento, 400, dados => { window.imagemBase64Atual = dados; });
         }
 
         function calcular() {
             const precoFilamentoKg = parseFloat(document.getElementById('precoFilamento').value) || 0;
             const impressoraSelect = document.getElementById('impressora');
-            if (impressoraSelect.options.length === 0) return;
+            const impressora = window.impressoras.find(i => String(i.id) === impressoraSelect.value);
+            if (!impressora) return;
             
-            const precoHoraMaquina = parseFloat(impressoraSelect.value) || 0;
-            const nomeMaquina = impressoraSelect.options[impressoraSelect.selectedIndex].getAttribute('data-nome');
+            const precoHoraMaquina = Number(impressora.valor) || 0;
+            const nomeMaquina = impressora.nome;
             
             let pesoUnitario = parseFloat(document.getElementById('peso').value) || 0;
             let horasUnit = parseFloat(document.getElementById('horas').value) || 0;
@@ -1481,6 +1691,10 @@ body { overflow-x: hidden; }
                 if (lHora < 2.5) { b.className = "via-badge via-red"; b.innerHTML = "🔴 Baixa"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "red"; tagVia = "Baixa"; } 
                 else if (lHora <= 6.0) { b.className = "via-badge via-yellow"; b.innerHTML = "🟡 Padrão"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "yellow"; tagVia = "Padrão"; } 
                 else { b.className = "via-badge via-green"; b.innerHTML = "🟢 Alta"; txt.innerHTML = `Lucro: ${formatarMoeda(lHora)}/h.`; statusVia = "green"; tagVia = "Alta"; }
+            } else {
+                const b = document.getElementById('badgeViabilidade');
+                b.className = "via-badge via-gray"; b.innerHTML = "Aguardando Dados";
+                document.getElementById('textoViabilidade').innerHTML = "Insira os dados para analisar.";
             }
 
             document.getElementById('labelLote').innerText = qtdLote > 1 ? `(Lote de ${qtdLote})` : '';
@@ -1504,7 +1718,7 @@ body { overflow-x: hidden; }
                 peso: pesoUnitario.toFixed(0), tempo: `${horasUnit}h ${minutosUnit}m`, custoBase: formatarMoeda(custoBaseTotal),
                 valorFinal: formatarMoeda(valorFinal), valorFinalRaw: valorFinal, lucro: formatarMoeda(lucroLiquido),
                 statusVia: statusVia, tagVia: tagVia, maquinaNome: nomeMaquina, qtdLote: qtdLote,
-                raw: { peso: document.getElementById('peso').value, horas: document.getElementById('horas').value, minutos: document.getElementById('minutos').value, precoFilamento: document.getElementById('precoFilamento').value, impressora: impressoraSelect.value, multiplicador: document.getElementById('multiplicador').value, taxaExtra: document.getElementById('taxaExtra').value, altoRisco: document.getElementById('altoRisco').checked, qtdLote: document.getElementById('qtdLote').value, descontoLote: document.getElementById('descontoLote').value }
+                raw: { peso: document.getElementById('peso').value, horas: document.getElementById('horas').value, minutos: document.getElementById('minutos').value, precoFilamento: document.getElementById('precoFilamento').value, impressora: String(impressora.valor), impressoraId: impressora.id, multiplicador: document.getElementById('multiplicador').value, taxaExtra: document.getElementById('taxaExtra').value, altoRisco: document.getElementById('altoRisco').checked, qtdLote: document.getElementById('qtdLote').value, descontoLote: document.getElementById('descontoLote').value }
             };
         }
 
@@ -1512,26 +1726,32 @@ body { overflow-x: hidden; }
             const n = document.getElementById('nomePeca').value.trim();
             if (!n) { alert("Digite o Nome do Projeto."); return; }
 
-            if (window.idEditando) {
-                const objAtualizado = { id: window.idEditando, nome: n, data: new Date().toLocaleDateString('pt-BR'), imagem: window.imagemBase64Atual, dados: window.valoresAtuais };
-                db.ref('orcamentos/' + window.idEditando).set(objAtualizado).then(() => { cancelarEdicao(true); });
-            } else {
-                const novoId = Date.now();
-                const novoObj = { id: novoId, nome: n, data: new Date().toLocaleDateString('pt-BR'), imagem: window.imagemBase64Atual, dados: window.valoresAtuais };
-                db.ref('orcamentos/' + novoId).set(novoObj).then(() => { cancelarEdicao(true); });
-            }
+            if (fotoAindaProcessando()) return;
+
+            const id = window.idEditando || Date.now();
+            const original = window.idEditando ? window.orcamentosSalvos.find(x => x.id === id) : null;
+            const obj = { id, nome: n, data: new Date().toLocaleDateString('pt-BR'), dados: window.valoresAtuais };
+            const updates = {};
+            const foto = window.imagemBase64Atual || original?.imagem;
+            if (foto) { updates[`imagens/orcamentos/${id}`] = foto; obj.fotoEm = Date.now(); }
+            else if (original?.fotoEm) obj.fotoEm = original.fotoEm;
+            updates[`orcamentos/${id}`] = obj;
+            gravarComTrava('btnSalvarGeral', updates, () => cancelarEdicao(true));
         }
 
         function editarOrcamento(id) {
             let o = window.orcamentosSalvos.find(x => x.id === id); if (!o) return;
-            window.idEditando = id; document.getElementById('nomePeca').value = o.nome; window.imagemBase64Atual = o.imagem || null;
-            document.getElementById('avisoImagem').style.display = o.imagem ? 'block' : 'none';
+            window.idEditando = id; document.getElementById('nomePeca').value = o.nome; window.imagemBase64Atual = null; document.getElementById('fotoPeca').value = '';
+            document.getElementById('avisoImagem').style.display = (o.imagem || o.fotoEm) ? 'block' : 'none';
             if (o.dados.raw) {
-                document.getElementById('precoFilamento').value = o.dados.raw.precoFilamento; document.getElementById('impressora').value = o.dados.raw.impressora; document.getElementById('peso').value = o.dados.raw.peso; document.getElementById('horas').value = o.dados.raw.horas; document.getElementById('minutos').value = o.dados.raw.minutos; document.getElementById('multiplicador').value = o.dados.raw.multiplicador; document.getElementById('taxaExtra').value = o.dados.raw.taxaExtra; document.getElementById('altoRisco').checked = o.dados.raw.altoRisco;
+                document.getElementById('precoFilamento').value = o.dados.raw.precoFilamento; document.getElementById('peso').value = o.dados.raw.peso; document.getElementById('horas').value = o.dados.raw.horas; document.getElementById('minutos').value = o.dados.raw.minutos; document.getElementById('multiplicador').value = o.dados.raw.multiplicador; document.getElementById('taxaExtra').value = o.dados.raw.taxaExtra; document.getElementById('altoRisco').checked = o.dados.raw.altoRisco;
                 document.getElementById('qtdLote').value = o.dados.raw.qtdLote || 1; document.getElementById('descontoLote').value = o.dados.raw.descontoLote || 0;
             }
             document.getElementById('btnSalvarGeral').innerHTML = "🔄 Atualizar"; document.getElementById('btnCancelarEdicao').style.display = "block";
+            const impressora = localizarImpressora(o.dados);
+            if (impressora) document.getElementById('impressora').value = impressora.id;
             calcular(); abrirAba('tab-orcamento');
+            if (!impressora) alert(`A impressora "${o.dados.maquinaNome || 'deste orçamento'}" não está mais cadastrada. Escolha outra antes de atualizar.`);
         }
 
         function cancelarEdicao(voltar = true) {
@@ -1543,7 +1763,9 @@ body { overflow-x: hidden; }
         }
 
         function excluirOrcamento(id) {
-            if (confirm("Apagar orçamento da nuvem?")) { db.ref('orcamentos/' + id).remove(); }
+            if (confirm("Apagar orçamento da nuvem?")) {
+                db.ref().update({ [`orcamentos/${id}`]: null, [`imagens/orcamentos/${id}`]: null }).catch(err => alert('Erro ao apagar: ' + err.message));
+            }
         }
 
         function obterQtdLote(o) { return Math.max(1, parseInt(o.dados?.qtdLote) || 1); }
@@ -1556,15 +1778,26 @@ body { overflow-x: hidden; }
                 let q = Math.max(1, parseInt(document.getElementById(`qtd-${o.id}`).value) || lote);
                 let v = o.dados.valorFinalRaw !== undefined ? o.dados.valorFinalRaw : parseFloat(o.dados.valorFinal.replace(/[^0-9,-]+/g,"").replace(",","."));
                 v = v / lote;
-                window.filaItens.push({ filaId: Date.now() + Math.random(), nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q });
-                renderizarFila();
+                const novo = db.ref('fila').push();
+                novo.set({ filaId: novo.key, nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q })
+                    .catch(err => alert('Erro ao adicionar à Fila: ' + err.message));
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
                 btn.innerHTML = "✅"; btn.style.backgroundColor = "var(--success)";
                 setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--info)"; const campo = document.getElementById(`qtd-${o.id}`); if (campo) campo.value = lote; }, 1000);
             }
         }
 
-        function removerDaFila(fId) { window.filaItens = window.filaItens.filter(i => i.filaId !== fId); renderizarFila(); }
+        function removerDaFila(fId) { db.ref('fila/' + fId).remove().catch(err => alert('Erro ao remover: ' + err.message)); }
+
+        function salvarClienteFila() {
+            db.ref('filaCliente').set(document.getElementById('nomeClienteFila').value.trim()).catch(err => alert('Erro ao salvar o nome: ' + err.message));
+        }
+
+        function limparFila() {
+            if (window.filaItens.length === 0) { alert('A fila já está vazia.'); return; }
+            if (!confirm(`Remover os ${window.filaItens.length} item(ns) da fila e o nome do cliente?`)) return;
+            db.ref().update({ fila: null, filaCliente: null }).catch(err => alert('Erro ao limpar: ' + err.message));
+        }
 
         function renderizarFila() {
             const c = document.getElementById('containerFilas'); c.innerHTML = ''; document.getElementById('badge-fila').innerText = window.filaItens.length;
@@ -1574,8 +1807,8 @@ body { overflow-x: hidden; }
             let html = '';
             mqs.forEach(mq => {
                 const itens = window.filaItens.filter(i => i.maquina === mq); let sub = 0;
-                let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${mq}</h3><div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
-                itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${i.nome}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td><button class="btn-remove-fila" onclick="removerDaFila(${i.filaId})">X</button></td></tr>`; });
+                let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${esc(mq)}</h3><div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
+                itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')">X</button></td></tr>`; });
                 h += `</tbody></table></div><div style="padding: 12px; text-align: right; background: #1e1e1e; font-size: 14px;">Subtotal: <strong style="color: var(--accent);">${formatarMoeda(sub)}</strong></div></div>`;
                 html += h;
             });
@@ -1588,7 +1821,7 @@ body { overflow-x: hidden; }
             document.getElementById('invData').innerText = new Date().toLocaleDateString('pt-BR');
             document.getElementById('invCliente').innerText = `Cliente: ${document.getElementById('nomeClienteFila').value || 'Não informado'}`;
             const tb = document.getElementById('invTabela'); let t = 0, html = '';
-            window.filaItens.forEach(i => { t += i.subtotal; html += `<tr><td>${i.qtd}</td><td>${i.nome}</td><td>${formatarMoeda(i.valorUnit)}</td><td>${formatarMoeda(i.subtotal)}</td></tr>`; });
+            window.filaItens.forEach(i => { t += i.subtotal; html += `<tr><td>${i.qtd}</td><td>${esc(i.nome)}</td><td>${formatarMoeda(i.valorUnit)}</td><td>${formatarMoeda(i.subtotal)}</td></tr>`; });
             tb.innerHTML = html;
             document.getElementById('invTotal').innerText = formatarMoeda(t);
             window.print();
@@ -1604,13 +1837,15 @@ body { overflow-x: hidden; }
 
             let html = '';
             orcs.forEach(o => {
-                const img = o.imagem ? `<img src="${o.imagem}" class="saved-card-img">` : `<div class="saved-card-img">Sem Foto</div>`;
-                const mq = o.dados.maquinaNome ? `<div class="saved-detail"><span style="color: var(--text-muted)">Máquina:</span><span>${o.dados.maquinaNome}</span></div>` : "";
+                const foto = o.imagem || window.cacheFotos.get(`${o.id}:${o.fotoEm}`);
+                const img = foto ? `<img src="${esc(foto)}" class="saved-card-img">` : (o.fotoEm ? `<div class="saved-card-img" data-foto="${o.id}" data-versao="${o.fotoEm}">Carregando foto...</div>` : `<div class="saved-card-img">Sem Foto</div>`);
+                const mq = o.dados.maquinaNome ? `<div class="saved-detail"><span style="color: var(--text-muted)">Máquina:</span><span>${esc(o.dados.maquinaNome)}</span></div>` : "";
                 const lblLote = o.dados.qtdLote > 1 ? `<span style="font-size:11px; color:var(--text-muted); font-weight:normal;"> (Lote c/ ${o.dados.qtdLote})</span>` : "";
                 
-                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${o.nome} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
+                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${esc(o.nome)} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
             });
             g.innerHTML = html;
+            observarFotosGaleria();
         }
 
         function exportarOrcamentoParaEstoque(id) {
@@ -1699,13 +1934,13 @@ body { overflow-x: hidden; }
             ranking.forEach((v, idx) => {
                 const infoRec = recomendados.find(r => r.sku === v.sku);
                 const recomendacao = infoRec ? `<span style="color:var(--warning); font-weight:bold;">Produzir +${infoRec.produzir}</span>` : '<span style="color:var(--success); font-weight:bold;">Estoque OK</span>';
-                html += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${v.nome}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
+                html += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${esc(v.nome)}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
             });
             tb.innerHTML = html;
 
             const filtroTexto = diaSelecionado ? `no dia ${diaSelecionado.split('-').reverse().join('/')}` : (periodo === 'todos' ? 'em todo o histórico' : `nos últimos ${periodo} dias`);
-            const nomes = recomendados.map(x => `${x.nome} (+${x.produzir} para reposição)`).join(', ');
-            rec.innerHTML = `📈 <strong>Recomendação de produção:</strong> ${filtroTexto}, <strong>${lider.nome}</strong> lidera com <strong>${lider.qtd} unidade(s) vendida(s)</strong>. ${nomes ? `Pelo ritmo de vendas dos últimos ${diasParaRecomendacao} dia(s), priorize: <strong>${nomes}</strong>. O cálculo busca manter aproximadamente 2 semanas de cobertura de estoque.` : `Não há produtos abaixo do nível de reposição calculado para o ritmo recente de vendas.`}`;
+            const nomes = recomendados.map(x => `${esc(x.nome)} (+${x.produzir} para reposição)`).join(', ');
+            rec.innerHTML = `📈 <strong>Recomendação de produção:</strong> ${filtroTexto}, <strong>${esc(lider.nome)}</strong> lidera com <strong>${lider.qtd} unidade(s) vendida(s)</strong>. ${nomes ? `Pelo ritmo de vendas dos últimos ${diasParaRecomendacao} dia(s), priorize: <strong>${nomes}</strong>. O cálculo busca manter aproximadamente 2 semanas de cobertura de estoque.` : `Não há produtos abaixo do nível de reposição calculado para o ritmo recente de vendas.`}`;
         }
 
         // --- FLUXO DE CAIXA E FILTROS (TIPO + MÊS) ---
@@ -1717,28 +1952,21 @@ body { overflow-x: hidden; }
         }
 
         function processarAnexoCaixa(evento) {
-            const file = evento.target.files[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas'); const t = 800; let w = img.width; let h = img.height;
-                    if (w > h && w > t) { h *= t / w; w = t; } else if (h > t) { w *= t / h; h = t; }
-                    canvas.width = w; canvas.height = h;
-                    const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
-                    window.anexoCaixaBase64 = canvas.toDataURL('image/jpeg', 0.7); 
-                }
-                img.src = e.target.result;
-            }
-            reader.readAsDataURL(file);
+            carregarFotoDoCampo(evento, 800, dados => { window.anexoCaixaBase64 = dados; });
         }
 
-        function abrirModalAnexo(id) {
+        async function abrirModalAnexo(id) {
             const t = window.fluxoCaixa.find(x => x.id == id);
-            if(t && t.anexo) {
-                document.getElementById('imgModalAnexo').src = t.anexo;
-                document.getElementById('modalAnexo').style.display = 'flex';
+            if (!t) return;
+            let foto = t.anexo;
+            if (!foto) {
+                if (!window.nuvemConectada) { alert('Conecte-se à internet para ver o comprovante.'); return; }
+                try { foto = (await db.ref('imagens/caixa/' + id).once('value')).val(); }
+                catch (err) { alert('Erro ao abrir o comprovante: ' + err.message); return; }
             }
+            if (!foto) { alert('Comprovante não encontrado.'); return; }
+            document.getElementById('imgModalAnexo').src = foto;
+            document.getElementById('modalAnexo').style.display = 'flex';
         }
 
         function filtrarCaixa(tipo) {
@@ -1757,7 +1985,10 @@ body { overflow-x: hidden; }
             const metodo = document.getElementById('caixaPagamento')?.value || 'sem_taxa';
             const config = TAXAS_MERCADO_PAGO[metodo] || TAXAS_MERCADO_PAGO.sem_taxa;
             const aplicarTaxa = tipo === 'entrada' && categoria === 'Vendas' && metodo !== 'sem_taxa';
-            const taxaPercentual = aplicarTaxa ? config.taxa : 0;
+            // Ao editar uma venda antiga na mesma forma de pagamento, mantém a taxa da época.
+            const original = window.transacaoCaixaOriginal;
+            const taxaAtual = original?.formaPagamento === metodo && Number(original.taxaPercentual) > 0 ? Number(original.taxaPercentual) : config.taxa;
+            const taxaPercentual = aplicarTaxa ? taxaAtual : 0;
             const taxaValor = aplicarTaxa ? (valorBruto * taxaPercentual / 100) : 0;
             return { metodo, label: config.label, taxaPercentual, taxaValor, valorLiquido: valorBruto - taxaValor };
         }
@@ -1822,7 +2053,7 @@ body { overflow-x: hidden; }
             document.getElementById('vendaSkuInput').value = t.skuVenda || '';
             document.getElementById('vendaSelectProduto').value = t.skuVenda || '';
             document.getElementById('vendaQtd').value = t.qtdVendida || 1;
-            window.anexoCaixaBase64 = t.anexo || null;
+            window.anexoCaixaBase64 = null; document.getElementById('caixaAnexo').value = '';
 
             document.getElementById('btnSalvarCaixa').innerHTML = '🔄 Atualizar Lançamento';
             document.getElementById('btnCancelarEdicaoCaixa').style.display = 'block';
@@ -1843,6 +2074,9 @@ body { overflow-x: hidden; }
                 updates[`estoque/${antigoSku}/stock`] = stocks[antigoSku];
             }
 
+            // Produto já excluído do estoque: permite editar a venda antiga, sem baixa.
+            if (novoSku && novoSku === antigoSku && stocks[novoSku] === undefined) return updates;
+
             if (novoSku && novaQtd > 0) {
                 if (stocks[novoSku] === undefined) throw new Error(`SKU ${novoSku} não encontrado no estoque.`);
                 if (stocks[novoSku] < novaQtd) throw new Error(`Estoque insuficiente para o SKU ${novoSku}! Disponível após ajuste: ${stocks[novoSku]} un.`);
@@ -1853,7 +2087,7 @@ body { overflow-x: hidden; }
         }
 
         function adicionarCaixa() {
-            if (window.salvandoCaixa) return;
+            if (window.salvandoCaixa || fotoAindaProcessando()) return;
             const data = document.getElementById('caixaData').value;
             const tipo = document.getElementById('caixaTipo').value;
             let categoria = document.getElementById('caixaCategoria').value;
@@ -1883,9 +2117,11 @@ body { overflow-x: hidden; }
                 taxaPercentual: pagamento.taxaPercentual,
                 taxaValor: pagamento.taxaValor,
                 skuVenda: skuVenda || '',
-                qtdVendida: skuVenda ? qtdVendida : 0,
-                anexo: window.anexoCaixaBase64
+                qtdVendida: skuVenda ? qtdVendida : 0
             };
+            const anexo = window.anexoCaixaBase64 || window.transacaoCaixaOriginal?.anexo;
+            if (anexo) transacao.anexoEm = Date.now();
+            else if (window.transacaoCaixaOriginal?.anexoEm) transacao.anexoEm = window.transacaoCaixaOriginal.anexoEm;
 
             let updates;
             try {
@@ -1895,6 +2131,7 @@ body { overflow-x: hidden; }
                 return;
             }
             updates[`caixa/${id}`] = transacao;
+            if (anexo) updates[`imagens/caixa/${id}`] = anexo;
 
             const editando = !!window.idCaixaEditando;
             const envio = db.ref().update(updates);
@@ -1931,6 +2168,7 @@ body { overflow-x: hidden; }
             const aviso = devolve ? `\n\n${t.qtdVendida} un. do SKU ${t.skuVenda} voltarão ao estoque.` : '';
             if (!confirm('Apagar este lançamento?' + aviso)) return;
             updates[`caixa/${id}`] = null;
+            updates[`imagens/caixa/${id}`] = null;
             if (window.idCaixaEditando == id) cancelarEdicaoCaixa();
             db.ref().update(updates).catch(err => alert('Erro ao apagar lançamento: ' + err.message));
         }
@@ -2003,11 +2241,11 @@ body { overflow-x: hidden; }
                     const corTipo = t.tipo === 'entrada' ? 'bg-entrada' : 'bg-saida';
                     const txtTipo = t.tipo === 'entrada' ? 'Entrada' : 'Saída';
                     const dataFormatada = (t.data || '').split('-').reverse().join('/');
-                    const btnAnexo = t.anexo ? `<button class="btn-doc" onclick="abrirModalAnexo('${t.id}')">📄</button>` : `<span style="color:#555">-</span>`;
+                    const btnAnexo = (t.anexo || t.anexoEm) ? `<button class="btn-doc" onclick="abrirModalAnexo('${t.id}')">📄</button>` : `<span style="color:#555">-</span>`;
                     const pagamentoLabel = t.formaPagamentoLabel || (t.formaPagamento && TAXAS_MERCADO_PAGO[t.formaPagamento]?.label) || '-';
                     const taxaExibicao = (Number(t.taxaValor) || 0) > 0 ? `${formatarMoeda(Number(t.taxaValor))} (${Number(t.taxaPercentual || 0).toFixed(2).replace('.', ',')}%)` : '-';
                     const valorBrutoInfo = (Number(t.valorBruto) || 0) > 0 && Number(t.valorBruto) !== Number(t.valor) ? `<div style="font-size:10px; color:var(--text-muted); font-weight:normal;">Bruto: ${formatarMoeda(Number(t.valorBruto))}</div>` : '';
-                    html += `<tr><td>${dataFormatada}</td><td><span class="badge-tipo ${corTipo}">${txtTipo}</span></td><td>${t.categoria}</td><td>${t.descricao}</td><td>${pagamentoLabel}</td><td>${taxaExibicao}</td><td style="font-weight:bold; color: var(--${t.tipo === 'entrada' ? 'success' : 'danger'})">${formatarMoeda(Number(t.valor) || 0)}${valorBrutoInfo}</td><td style="text-align:center;">${btnAnexo}</td><td><div style="display:flex; gap:5px;"><button class="btn-editar" onclick="editarCaixa(${t.id})" style="padding:5px 8px;">✏️</button><button class="btn-remove-fila" onclick="removerCaixa(${t.id})">X</button></div></td></tr>`;
+                    html += `<tr><td>${dataFormatada}</td><td><span class="badge-tipo ${corTipo}">${txtTipo}</span></td><td>${esc(t.categoria)}</td><td>${esc(t.descricao)}</td><td>${pagamentoLabel}</td><td>${taxaExibicao}</td><td style="font-weight:bold; color: var(--${t.tipo === 'entrada' ? 'success' : 'danger'})">${formatarMoeda(Number(t.valor) || 0)}${valorBrutoInfo}</td><td style="text-align:center;">${btnAnexo}</td><td><div style="display:flex; gap:5px;"><button class="btn-editar" onclick="editarCaixa(${t.id})" style="padding:5px 8px;">✏️</button><button class="btn-remove-fila" onclick="removerCaixa(${t.id})">X</button></div></td></tr>`;
                 });
                 tb.innerHTML = html;
             }
@@ -2065,7 +2303,7 @@ body { overflow-x: hidden; }
                 const bruto = (Number(t.valorBruto ?? t.valor) || 0).toFixed(2).replace('.', ',');
                 const taxa = (Number(t.taxaValor) || 0).toFixed(2).replace('.', ',');
                 const taxaPerc = (Number(t.taxaPercentual) || 0).toFixed(2).replace('.', ',');
-                const temAnexo = t.anexo ? "Sim" : "Nao";
+                const temAnexo = (t.anexo || t.anexoEm) ? "Sim" : "Nao";
                 // O formato ="..." impede o Excel de abreviar o ID (ex: 1,76E+12).
                 csv += `="${t.id}";${t.data};${t.tipo};${campoCSV(t.categoria)};${campoCSV(t.descricao)};${liquido};${bruto};${t.formaPagamento || 'sem_taxa'};${taxaPerc};${taxa};${t.skuVenda || ''};${t.qtdVendida || 0};${temAnexo}\n`;
             });
@@ -2183,25 +2421,45 @@ body { overflow-x: hidden; }
             reader.readAsArrayBuffer(file); evento.target.value = '';
         }
 
-        function exportarBackup() {
-            const backupCompleto = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo };
-            const blob = new Blob([JSON.stringify(backupCompleto)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click(); URL.revokeObjectURL(url);
+        // Retorna true se o arquivo foi gerado.
+        async function exportarBackup() {
+            if (!window.nuvemConectada) { alert('Conecte-se à internet para fazer o backup: as fotos precisam ser baixadas da nuvem.'); return false; }
+            try {
+                const imagens = (await db.ref('imagens').once('value')).val() || {};
+                const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
+                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, taxas, imagens };
+                const url = URL.createObjectURL(new Blob([JSON.stringify(completo)], { type: "application/json" }));
+                const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+                return true;
+            } catch (err) { alert('Erro ao gerar o backup: ' + err.message); return false; }
         }
 
         function importarBackup(evento) {
             const arq = evento.target.files[0]; if (!arq) return;
             const r = new FileReader();
-            r.onload = function(e) {
+            r.onload = async function(e) {
+                const gravacoes = [];
                 try {
                     const obj = JSON.parse(e.target.result);
-                    if (confirm("Isso enviará os dados para a NUVEM. Continuar?")) {
-                        if(obj.orcamentos) obj.orcamentos.forEach(o => db.ref('orcamentos/' + o.id).set(o));
-                        if(obj.caixa) obj.caixa.forEach(c => db.ref('caixa/' + c.id).set(c));
-                        if(obj.impressoras) obj.impressoras.forEach(i => db.ref('impressoras/' + i.id).set(i));
-                        if(obj.estoque) obj.estoque.forEach(s => db.ref('estoque/' + s.sku).set(s));
-                        alert("Restaurado com sucesso!");
-                    }
-                } catch(err) { alert("Arquivo inválido."); }
+                    const juntar = (no, lista, chave) => (lista || []).forEach(x => {
+                        if (!x || !x[chave]) throw new Error('registro sem identificação');
+                        gravacoes.push([`${no}/${x[chave]}`, x]);
+                    });
+                    // As fotos vão primeiro, para nenhum registro apontar para foto que ainda não chegou.
+                    ['orcamentos', 'caixa'].forEach(no => Object.entries(obj.imagens?.[no] || {}).forEach(([id, foto]) => gravacoes.push([`imagens/${no}/${id}`, foto])));
+                    juntar('orcamentos', obj.orcamentos, 'id'); juntar('caixa', obj.caixa, 'id'); juntar('impressoras', obj.impressoras, 'id');
+                    juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId');
+                    if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
+                    if (!gravacoes.length) throw new Error('vazio');
+                } catch (_) { alert('Arquivo inválido. Nada foi alterado.'); return; }
+                if (!window.nuvemConectada) { alert('Conecte-se à internet para restaurar.'); return; }
+                if (!confirm("Isso enviará os dados para a NUVEM, substituindo os registros de mesmo número. Continuar?")) return;
+                try {
+                    await Promise.all(gravacoes.map(([caminho, valor]) => db.ref(caminho).set(valor)));
+                    window.cacheFotos.clear(); renderizarOrcamentos();
+                    alert("Restaurado com sucesso!");
+                } catch (err) { alert('A restauração falhou em parte: ' + err.message + '\n\nVocê pode restaurar o mesmo arquivo de novo.'); }
             };
             r.readAsText(arq); evento.target.value = '';
         }
