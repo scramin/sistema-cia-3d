@@ -179,6 +179,11 @@
         #modalAnexo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; flex-direction:column; padding: 15px; box-sizing: border-box; }
         .modal-fundo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; padding:15px; box-sizing:border-box; }
         .modal-caixa { background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
+        .etapa-badge { display:inline-block; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:bold; color:#000; }
+        .enc-card.atrasada { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+        .enc-card.vencendo { border-color: var(--warning); }
+        .enc-acoes { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; margin-top:10px; }
+        .enc-acoes button { padding:7px 4px; border-radius:4px; border:none; cursor:pointer; font-weight:bold; font-size:13px; color:#fff; }
         .barra-rolo { background:#333; border-radius:4px; height:8px; overflow:hidden; margin-top:4px; min-width:90px; }
         .barra-rolo div { height:100%; }
         .modal-content { background:#1e1e1e; padding:15px; border-radius:8px; max-width:100%; max-height:90%; display:flex; flex-direction:column; align-items:center; border: 1px solid var(--accent); box-sizing: border-box; }
@@ -371,7 +376,6 @@ body { overflow-x: hidden; }
     }
 
     .tab-nav .tab-btn:active { transform: scale(.98); }
-    .tab-nav .tab-btn:last-child { grid-column: 1 / -1; }
     .badge { font-size: 10px; padding: 2px 5px; }
 
     .tab-content { min-width: 0; width: 100%; }
@@ -657,6 +661,22 @@ body { overflow-x: hidden; }
         </div>
     </div>
 
+    <!-- MODAL: PAGAMENTO DE ENCOMENDA -->
+    <div id="modalPagamento" class="modal-fundo no-print">
+        <div class="modal-caixa">
+            <h3 style="color:var(--accent); margin-top:0; font-size:16px;">💰 Registrar pagamento</h3>
+            <p id="pagInfo" style="color:var(--text-muted); font-size:13px;"></p>
+            <div class="form-group"><label for="pagValor">Valor recebido (R$)</label><input type="number" id="pagValor" step="0.01" min="0" oninput="atualizarResumoPagamento()"></div>
+            <div class="form-row">
+                <div class="form-group"><label for="pagForma">Forma</label><select id="pagForma" onchange="atualizarResumoPagamento()"></select></div>
+                <div class="form-group"><label for="pagData">Data</label><input type="date" id="pagData"></div>
+            </div>
+            <div id="pagResumo" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></div>
+            <button class="btn-salvar" id="btnConfirmarPagamento" onclick="confirmarPagamento()">✅ Confirmar e lançar no Caixa</button>
+            <button class="btn-cancelar" style="display:block;" onclick="fecharPagamento()">Cancelar</button>
+        </div>
+    </div>
+
     <!-- MODAL: REGISTRAR USO DE FILAMENTO -->
     <div id="modalConsumo" class="modal-fundo no-print">
         <div class="modal-caixa">
@@ -725,6 +745,8 @@ body { overflow-x: hidden; }
             <button class="tab-btn" id="btn-tab-galeria" onclick="abrirAba('tab-galeria')">📂 Galeria</button>
             <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque <span class="badge" id="badge-filamento" style="display:none;" title="">⚠️</span></button>
             <button class="tab-btn" id="btn-tab-fila" onclick="abrirAba('tab-fila')">📋 Fila <span class="badge" id="badge-fila">0</span></button>
+            <button class="tab-btn" id="btn-tab-encomendas" onclick="abrirAba('tab-encomendas')">🤝 Encomendas <span class="badge" id="badge-encomendas" style="display:none;"></span></button>
+            <button class="tab-btn" id="btn-tab-clientes" onclick="abrirAba('tab-clientes')">👥 Clientes</button>
             <button class="tab-btn" id="btn-tab-caixa" onclick="abrirAba('tab-caixa')">📊 Caixa</button>
             <button class="tab-btn" id="btn-tab-config" onclick="abrirAba('tab-config')">⚙️ Ajustes</button>
             <button class="tab-btn" id="btn-tab-ajuda" onclick="abrirAba('tab-ajuda')">📖 Ajuda</button>
@@ -997,6 +1019,7 @@ body { overflow-x: hidden; }
                 <div class="fila-totais" style="margin-top: 15px;">
                     <button class="btn-pdf" onclick="gerarPDF()">🖨️ Gerar PDF</button>
                     <button class="btn-pdf" onclick="enviarWhatsApp()" style="background:#25d366; color:#000;">📲 Enviar no WhatsApp</button>
+                    <button class="btn-pdf" onclick="criarEncomendaDaFila()" style="background:var(--info); color:#fff;">🤝 Criar encomenda</button>
                     <button class="btn-excluir" onclick="limparFila()" style="padding:10px 16px;">🗑️ Limpar Fila</button>
                     <h3 id="textoTotalFila" style="font-size: 16px;">Total Geral: <span>R$ 0,00</span></h3>
                 </div>
@@ -1125,6 +1148,72 @@ body { overflow-x: hidden; }
             </div>
         </div>
 
+        <!-- ABA: Encomendas -->
+        <div id="tab-encomendas" class="tab-content">
+            <div class="caixa-resumo-grid">
+                <div class="caixa-card"><h3>Em andamento</h3><div class="valor valor-saldo" id="encAndamento">0</div></div>
+                <div class="caixa-card"><h3>A receber</h3><div class="valor valor-entrada" id="encReceber">R$ 0,00</div></div>
+                <div class="caixa-card" style="border-color: var(--danger);"><h3>Atrasadas</h3><div class="valor valor-saida" id="encAtrasadas">0</div></div>
+                <div class="caixa-card"><h3>Prazo em até 7 dias</h3><div class="valor" id="encSemana" style="color:var(--warning);">0</div></div>
+            </div>
+
+            <div class="card" style="margin-bottom:20px;" id="cardFormEncomenda">
+                <h2 id="tituloEncomenda">🤝 Nova Encomenda</h2>
+                <div class="form-row">
+                    <div class="form-group"><label for="encCliente">Cliente</label><input type="text" id="encCliente" list="listaClientesNomes" placeholder="Digite ou escolha um cliente" oninput="preencherWhatsEncomenda()" autocomplete="off"></div>
+                    <div class="form-group"><label for="encWhats">WhatsApp</label><input type="tel" id="encWhats" placeholder="(67) 99999-9999"></div>
+                </div>
+                <datalist id="listaClientesNomes"></datalist>
+                <div class="form-group"><label for="encDesc">O que foi encomendado</label><input type="text" id="encDesc" placeholder="Ex: 2x Dragão articulado pintado"></div>
+                <div class="form-row">
+                    <div class="form-group"><label for="encValor">Valor total (R$)</label><input type="number" id="encValor" step="0.01" min="0" placeholder="0.00"></div>
+                    <div class="form-group"><label for="encPrazo">Prazo de entrega</label><input type="date" id="encPrazo"></div>
+                    <div class="form-group"><label for="encEntrega">Entrega</label>
+                        <select id="encEntrega"><option>Retirada</option><option>Retirada na feira</option><option>Entrega</option><option>Correios</option></select>
+                    </div>
+                </div>
+                <div class="form-group"><label for="encObs">Observações</label><input type="text" id="encObs" placeholder="Ex: cores, tamanho, endereço de envio"></div>
+                <div id="encItensInfo" style="display:none; color:var(--text-muted); font-size:12px; margin-bottom:10px;"></div>
+                <button class="btn-salvar" id="btnSalvarEncomenda" onclick="salvarEncomenda()">💾 Salvar encomenda</button>
+                <button class="btn-cancelar" id="btnCancelarEncomenda" onclick="cancelarEdicaoEncomenda()">❌ Cancelar</button>
+            </div>
+
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
+                    <h2 style="border:none; margin:0; padding:0;">Encomendas</h2>
+                    <select id="encFiltro" onchange="renderizarEncomendas()" style="width:auto; padding:7px 10px; font-size:13px;">
+                        <option value="andamento">Em andamento</option>
+                        <option value="atrasadas">Atrasadas</option>
+                        <option value="receber">Com valor a receber</option>
+                        <option value="todas">Todas</option>
+                    </select>
+                </div>
+                <div class="search-container"><input type="text" id="encBusca" placeholder="🔍 Pesquisar cliente, número ou descrição..." oninput="renderizarEncomendas()"></div>
+                <div class="saved-grid" id="listaEncomendas"></div>
+            </div>
+        </div>
+
+        <!-- ABA: Clientes -->
+        <div id="tab-clientes" class="tab-content">
+            <div class="card" style="margin-bottom:20px;" id="cardFormCliente">
+                <h2 id="tituloCliente">👥 Novo Cliente</h2>
+                <div class="form-row">
+                    <div class="form-group"><label for="cliNome">Nome</label><input type="text" id="cliNome" placeholder="Ex: Ana Souza"></div>
+                    <div class="form-group"><label for="cliWhats">WhatsApp</label><input type="tel" id="cliWhats" placeholder="(67) 99999-9999"></div>
+                    <div class="form-group"><label for="cliInsta">Instagram</label><input type="text" id="cliInsta" placeholder="@usuario"></div>
+                </div>
+                <div class="form-group"><label for="cliObs">Observações</label><input type="text" id="cliObs" placeholder="Ex: prefere cores escuras, revende na loja X"></div>
+                <button class="btn-salvar" id="btnSalvarCliente" onclick="salvarCliente()">💾 Salvar cliente</button>
+                <button class="btn-cancelar" id="btnCancelarCliente" onclick="cancelarEdicaoCliente()">❌ Cancelar</button>
+                <p style="color:var(--text-muted); font-size:12px; margin-bottom:0;">Ao criar uma encomenda para um nome novo, o cliente é cadastrado automaticamente.</p>
+            </div>
+            <div class="card">
+                <h2>Clientes <span id="totalClientes" style="font-size:12px; color:var(--text-muted); font-weight:normal;"></span></h2>
+                <div class="search-container"><input type="text" id="cliBusca" placeholder="🔍 Pesquisar nome, WhatsApp, Instagram..." oninput="renderizarClientes()"></div>
+                <div class="saved-grid" id="listaClientes"></div>
+            </div>
+        </div>
+
         <!-- ABA: Configurações -->
         <div id="tab-config" class="tab-content">
             <div class="layout-grid">
@@ -1153,6 +1242,7 @@ body { overflow-x: hidden; }
                         <div class="form-group"><label for="cfgViaBaixa">🔴 Baixa abaixo de (R$/h)</label><input type="number" id="cfgViaBaixa" step="0.10" min="0"></div>
                         <div class="form-group"><label for="cfgViaAlta">🟢 Alta acima de (R$/h)</label><input type="number" id="cfgViaAlta" step="0.10" min="0"></div>
                     </div>
+                    <div class="form-group"><label for="cfgSinal">Sinal sugerido nas encomendas (%)</label><input type="number" id="cfgSinal" step="1" min="0" max="100"></div>
                     <button class="btn-salvar" id="btnSalvarPrecificacao" onclick="salvarPrecificacao()">💾 Salvar precificação</button>
                 </div>
                 <div class="card">
@@ -1257,10 +1347,17 @@ body { overflow-x: hidden; }
             viabilidade: { baixa: 2.5, alta: 6 },
             materiais: ['PLA', 'PETG', 'Silk', 'ABS', 'TPU'],
             estoqueMinimo: 1,
+            sinalPercentual: 50,
             ultimoBackup: null
         };
         window.configCarregada = false;
         window.impressoras = [];
+        window.clientes = [];
+        window.encomendas = [];
+        window.idClienteEditando = null;
+        window.idEncomendaEditando = null;
+        window.encomendaItensRascunho = null;
+        window.pagamentoEncomendaId = null;
         window.filamentos = [];
         window.idRoloEditando = null;
         window.consumoFilaId = null;
@@ -1406,6 +1503,16 @@ body { overflow-x: hidden; }
             db.ref('configuracoes/taxas').on('value', snap => aplicarTaxas(snap.val()));
 
             db.ref('configuracoes').on('value', snap => aplicarConfig(snap.val() || {}));
+
+            db.ref('clientes').on('value', snap => {
+                window.clientes = Object.values(snap.val() || {}).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+                renderizarClientes();
+            });
+
+            db.ref('encomendas').on('value', snap => {
+                window.encomendas = Object.values(snap.val() || {});
+                renderizarEncomendas(); renderizarClientes();
+            });
 
             db.ref('filaTelefone').on('value', snap => {
                 const campo = document.getElementById('telefoneClienteFila');
@@ -1599,6 +1706,7 @@ body { overflow-x: hidden; }
             if (c.viabilidade && typeof c.viabilidade.baixa === 'number') cfg.viabilidade = c.viabilidade;
             if (Array.isArray(c.materiais) && c.materiais.length) cfg.materiais = c.materiais.filter(Boolean);
             if (typeof c.estoqueMinimo === 'number') cfg.estoqueMinimo = c.estoqueMinimo;
+            if (typeof c.sinalPercentual === 'number') cfg.sinalPercentual = c.sinalPercentual;
             cfg.ultimoBackup = c.ultimoBackup || null;
             window.configCarregada = true;
 
@@ -1620,6 +1728,7 @@ body { overflow-x: hidden; }
             document.getElementById('cfgViaAlta').value = cfg.viabilidade.alta;
             document.getElementById('cfgMateriais').value = cfg.materiais.join(', ');
             document.getElementById('cfgEstoqueMinimo').value = cfg.estoqueMinimo;
+            document.getElementById('cfgSinal').value = cfg.sinalPercentual;
         }
 
         function adicionarLinhaMultiplicador(m = { valor: '', nome: '' }) {
@@ -1639,7 +1748,9 @@ body { overflow-x: hidden; }
             if (new Set(mults.map(m => m.valor)).size !== mults.length) { alert('Há dois multiplicadores com o mesmo valor.'); return; }
             const baixa = parseFloat(document.getElementById('cfgViaBaixa').value), alta = parseFloat(document.getElementById('cfgViaAlta').value);
             if (isNaN(baixa) || isNaN(alta) || baixa < 0 || alta < baixa) { alert('Faixas de viabilidade inválidas: "Alta" precisa ser maior ou igual a "Baixa".'); return; }
-            gravarComTrava('btnSalvarPrecificacao', { 'configuracoes/multiplicadores': mults, 'configuracoes/viabilidade': { baixa, alta } }, () => alert('Precificação salva!'));
+            const sinal = parseFloat(document.getElementById('cfgSinal').value);
+            if (isNaN(sinal) || sinal < 0 || sinal > 100) { alert('O sinal precisa ser de 0 a 100%.'); return; }
+            gravarComTrava('btnSalvarPrecificacao', { 'configuracoes/multiplicadores': mults, 'configuracoes/viabilidade': { baixa, alta }, 'configuracoes/sinalPercentual': sinal }, () => alert('Precificação salva!'));
         }
 
         function salvarConfigEstoque() {
@@ -1708,6 +1819,7 @@ body { overflow-x: hidden; }
             if (abaId === 'tab-orcamento') { document.getElementById(abaId).style.display = 'grid'; } 
             else { document.getElementById(abaId).style.display = 'block'; }
             document.getElementById('btn-' + abaId).classList.add('active');
+            if (abaId === 'tab-encomendas') renderizarEncomendas();
             if (abaId === 'tab-caixa') {
                 const campoDataCaixa = document.getElementById('caixaData');
                 if (campoDataCaixa && !campoDataCaixa.value) campoDataCaixa.value = obterDataLocalISO();
@@ -2320,6 +2432,391 @@ body { overflow-x: hidden; }
         }
 
         // --- ORÇAMENTO PELO WHATSAPP ---
+        // --- CLIENTES ---
+        function linkWhatsApp(num, texto) { return `https://wa.me/${num}` + (texto ? `?text=${encodeURIComponent(texto.replace(/\u00a0/g, ' '))}` : ''); }
+
+        function acharCliente(nome, whats) {
+            const n = normalizar(nome.trim()), w = numeroWhatsApp(whats);
+            return window.clientes.find(c => normalizar(c.nome.trim()) === n) || (w ? window.clientes.find(c => numeroWhatsApp(c.whatsapp) === w) : null);
+        }
+
+        function encomendasDoCliente(c) { return window.encomendas.filter(e => e.clienteId === c.id); }
+
+        function renderizarClientes() {
+            document.getElementById('listaClientesNomes').innerHTML = window.clientes.map(c => `<option value="${esc(c.nome)}">`).join('');
+            document.getElementById('totalClientes').textContent = window.clientes.length ? `(${window.clientes.length})` : '';
+            const busca = normalizar(document.getElementById('cliBusca').value);
+            const lista = window.clientes.filter(c => !busca || normalizar(`${c.nome} ${c.whatsapp || ''} ${c.instagram || ''} ${c.obs || ''}`).includes(busca));
+            const el = document.getElementById('listaClientes');
+            if (!lista.length) { el.innerHTML = `<div class="empty-state">${window.clientes.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}</div>`; return; }
+            el.innerHTML = lista.map(c => {
+                const encs = encomendasDoCliente(c);
+                const gasto = encs.reduce((s, e) => s + valorPago(e), 0);
+                const num = numeroWhatsApp(c.whatsapp), insta = (c.instagram || '').replace(/^@/, '').trim();
+                return `<div class="saved-card"><div class="saved-card-content">
+                    <h3 class="saved-title">${esc(c.nome)}</h3>
+                    ${c.whatsapp ? `<div class="saved-detail"><span style="color:var(--text-muted)">WhatsApp:</span><span>${num ? `<a href="${linkWhatsApp(num)}" target="_blank" rel="noopener" style="color:#25d366;">${esc(c.whatsapp)}</a>` : esc(c.whatsapp)}</span></div>` : ''}
+                    ${insta ? `<div class="saved-detail"><span style="color:var(--text-muted)">Instagram:</span><span><a href="https://instagram.com/${encodeURIComponent(insta)}" target="_blank" rel="noopener" style="color:#e1306c;">@${esc(insta)}</a></span></div>` : ''}
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Encomendas:</span><span>${encs.length}</span></div>
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Total pago:</span><span style="color:var(--success); font-weight:bold;">${formatarMoeda(gasto)}</span></div>
+                    ${c.obs ? `<div style="font-size:12px; color:var(--text-muted); margin-top:6px;">📝 ${esc(c.obs)}</div>` : ''}
+                    <div class="enc-acoes" style="grid-template-columns: repeat(3, 1fr);">
+                        <button style="background:var(--info);" onclick="novaEncomendaParaCliente(${c.id})" title="Nova encomenda">🤝 Encomenda</button>
+                        <button style="background:#555;" onclick="editarCliente(${c.id})" aria-label="Editar cliente">✏️ Editar</button>
+                        <button style="background:var(--danger);" onclick="excluirCliente(${c.id})" aria-label="Excluir cliente">🗑️</button>
+                    </div>
+                </div></div>`;
+            }).join('');
+        }
+
+        function salvarCliente() {
+            const nome = document.getElementById('cliNome').value.trim();
+            const whatsapp = document.getElementById('cliWhats').value.trim();
+            const instagram = document.getElementById('cliInsta').value.trim();
+            const obs = document.getElementById('cliObs').value.trim();
+            if (!nome) { alert('Informe o nome do cliente.'); return; }
+            if (whatsapp && !numeroWhatsApp(whatsapp)) { alert('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
+            const id = window.idClienteEditando || Date.now();
+            const outro = acharCliente(nome, '');
+            if (outro && outro.id !== id && !confirm(`Já existe um cliente chamado "${outro.nome}". Salvar mesmo assim?`)) return;
+            const updates = {};
+            const p = `clientes/${id}/`;
+            Object.assign(updates, { [p + 'id']: id, [p + 'nome']: nome, [p + 'whatsapp']: whatsapp, [p + 'instagram']: instagram, [p + 'obs']: obs });
+            if (!window.idClienteEditando) updates[p + 'criadoEm'] = Date.now();
+            // Mantém o nome e o WhatsApp das encomendas deste cliente em dia.
+            window.encomendas.filter(e => e.clienteId === id).forEach(e => { updates[`encomendas/${e.id}/clienteNome`] = nome; updates[`encomendas/${e.id}/whatsapp`] = whatsapp; });
+            gravarComTrava('btnSalvarCliente', updates, () => cancelarEdicaoCliente());
+        }
+
+        function editarCliente(id) {
+            const c = window.clientes.find(x => x.id === id); if (!c) return;
+            window.idClienteEditando = id;
+            document.getElementById('cliNome').value = c.nome;
+            document.getElementById('cliWhats').value = c.whatsapp || '';
+            document.getElementById('cliInsta').value = c.instagram || '';
+            document.getElementById('cliObs').value = c.obs || '';
+            document.getElementById('tituloCliente').textContent = `✏️ Editando ${c.nome}`;
+            document.getElementById('btnSalvarCliente').innerHTML = '🔄 Atualizar cliente';
+            document.getElementById('btnCancelarCliente').style.display = 'block';
+            document.getElementById('cardFormCliente').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function cancelarEdicaoCliente() {
+            window.idClienteEditando = null;
+            ['cliNome', 'cliWhats', 'cliInsta', 'cliObs'].forEach(i => document.getElementById(i).value = '');
+            document.getElementById('tituloCliente').textContent = '👥 Novo Cliente';
+            document.getElementById('btnSalvarCliente').innerHTML = '💾 Salvar cliente';
+            document.getElementById('btnCancelarCliente').style.display = 'none';
+        }
+
+        function excluirCliente(id) {
+            const c = window.clientes.find(x => x.id === id); if (!c) return;
+            const n = encomendasDoCliente(c).length;
+            if (!confirm(`Excluir o cliente "${c.nome}"?` + (n ? `\n\nAs ${n} encomenda(s) dele continuam salvas, com o nome.` : ''))) return;
+            if (window.idClienteEditando === id) cancelarEdicaoCliente();
+            db.ref('clientes/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+        }
+
+        function novaEncomendaParaCliente(id) {
+            const c = window.clientes.find(x => x.id === id); if (!c) return;
+            cancelarEdicaoEncomenda();
+            document.getElementById('encCliente').value = c.nome;
+            document.getElementById('encWhats').value = c.whatsapp || '';
+            abrirAba('tab-encomendas');
+            document.getElementById('cardFormEncomenda').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('encDesc').focus();
+        }
+
+        // --- ENCOMENDAS ---
+        const ETAPAS = [
+            { id: 'orcado', nome: 'Orçado', cor: '#aaaaaa' },
+            { id: 'aprovado', nome: 'Aprovado', cor: '#4da3ff' },
+            { id: 'imprimindo', nome: 'Imprimindo', cor: '#ff8a33' },
+            { id: 'pintura', nome: 'Pintura / acabamento', cor: '#c084fc' },
+            { id: 'pronto', nome: 'Pronto', cor: '#ffcc00' },
+            { id: 'entregue', nome: 'Entregue', cor: '#00cc66' },
+            { id: 'cancelada', nome: 'Cancelada', cor: '#ff4444' }
+        ];
+        const etapaInfo = id => ETAPAS.find(e => e.id === id) || ETAPAS[0];
+
+        function valorPago(e) { return Object.values(e.pagamentos || {}).reduce((s, p) => s + (Number(p.valor) || 0), 0); }
+        function valorFalta(e) { return Math.max(0, Math.round(((Number(e.valorTotal) || 0) - valorPago(e)) * 100) / 100); }
+        function encEmAndamento(e) { return e.etapa !== 'entregue' && e.etapa !== 'cancelada'; }
+        function diasAtePrazo(e) {
+            if (!e.prazo) return null;
+            return Math.round((new Date(e.prazo + 'T00:00') - new Date(obterDataLocalISO() + 'T00:00')) / 86400000);
+        }
+        function encAtrasada(e) { const d = diasAtePrazo(e); return encEmAndamento(e) && d !== null && d < 0; }
+
+        function textoPrazo(e) {
+            const d = diasAtePrazo(e);
+            if (d === null) return 'sem prazo';
+            const data = e.prazo.split('-').reverse().slice(0, 2).join('/');
+            if (!encEmAndamento(e)) return data;
+            if (d < 0) return `${data} · <strong style="color:var(--danger);">atrasada ${-d} dia(s)</strong>`;
+            if (d === 0) return `${data} · <strong style="color:var(--warning);">hoje</strong>`;
+            if (d === 1) return `${data} · <strong style="color:var(--warning);">amanhã</strong>`;
+            return `${data} · em ${d} dias`;
+        }
+
+        function renderizarEncomendas() {
+            const todas = window.encomendas;
+            const andamento = todas.filter(encEmAndamento);
+            const atrasadas = andamento.filter(encAtrasada);
+            document.getElementById('encAndamento').textContent = andamento.length;
+            document.getElementById('encReceber').textContent = formatarMoeda(todas.filter(e => e.etapa !== 'cancelada').reduce((s, e) => s + valorFalta(e), 0));
+            document.getElementById('encAtrasadas').textContent = atrasadas.length;
+            document.getElementById('encSemana').textContent = andamento.filter(e => { const d = diasAtePrazo(e); return d !== null && d >= 0 && d <= 7; }).length;
+            const badge = document.getElementById('badge-encomendas');
+            badge.style.display = andamento.length ? 'inline' : 'none';
+            badge.textContent = atrasadas.length ? `⚠️${andamento.length}` : andamento.length;
+            badge.style.background = atrasadas.length ? 'var(--danger)' : '';
+            badge.style.color = atrasadas.length ? '#fff' : '';
+            badge.title = atrasadas.length ? `${atrasadas.length} atrasada(s)` : 'Em andamento';
+
+            const filtro = document.getElementById('encFiltro').value;
+            const busca = normalizar(document.getElementById('encBusca').value);
+            let lista = todas.filter(e => ({
+                andamento: encEmAndamento(e), atrasadas: encAtrasada(e), receber: e.etapa !== 'cancelada' && valorFalta(e) > 0, todas: true
+            })[filtro]);
+            if (busca) lista = lista.filter(e => normalizar(`#${e.numero} ${e.numero} ${e.clienteNome} ${e.descricao} ${e.obs || ''}`).includes(busca));
+            // Em andamento: prazo mais próximo primeiro; concluídas: mais recentes primeiro.
+            lista.sort((a, b) => (encEmAndamento(b) - encEmAndamento(a)) || (encEmAndamento(a)
+                ? (a.prazo || '9999') .localeCompare(b.prazo || '9999') || a.numero - b.numero
+                : (b.criadoEm || 0) - (a.criadoEm || 0)));
+
+            const el = document.getElementById('listaEncomendas');
+            if (!lista.length) { el.innerHTML = `<div class="empty-state">${todas.length ? 'Nenhuma encomenda neste filtro.' : 'Nenhuma encomenda ainda. Cadastre acima ou use "Criar encomenda" na Fila.'}</div>`; return; }
+            el.innerHTML = lista.map(e => {
+                const et = etapaInfo(e.etapa), pago = valorPago(e), falta = valorFalta(e), d = diasAtePrazo(e);
+                const classe = encAtrasada(e) ? 'atrasada' : (encEmAndamento(e) && d !== null && d <= 2 ? 'vencendo' : '');
+                const opcoes = ETAPAS.map(x => `<option value="${x.id}" ${x.id === e.etapa ? 'selected' : ''}>${x.nome}</option>`).join('');
+                const itens = (e.itens || []).length ? `<div style="font-size:12px; color:var(--text-muted); margin:4px 0 6px;">${e.itens.map(i => `${i.qtd}x ${esc(i.nome)}`).join(' · ')}</div>` : '';
+                return `<div class="saved-card enc-card ${classe}"><div class="saved-card-content">
+                    <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+                        <h3 class="saved-title" style="margin-bottom:4px;">#${e.numero} · ${esc(e.clienteNome)}</h3>
+                        <span class="etapa-badge" style="background:${et.cor};">${et.nome}</span>
+                    </div>
+                    <div style="font-size:14px; margin-bottom:4px;">${esc(e.descricao)}</div>${itens}
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Prazo:</span><span>${textoPrazo(e)}</span></div>
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Entrega:</span><span>${esc(e.entrega || '-')}</span></div>
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Pago:</span><span style="color:var(--success);">${formatarMoeda(pago)}</span></div>
+                    <div class="saved-detail"><span style="color:var(--text-muted)">Falta:</span><span style="color:${falta > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:bold;">${falta > 0 ? formatarMoeda(falta) : 'Quitado ✔'}</span></div>
+                    ${e.obs ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">📝 ${esc(e.obs)}</div>` : ''}
+                    <div class="saved-detail saved-total"><span>Total:</span><span style="color:var(--accent)">${formatarMoeda(Number(e.valorTotal) || 0)}</span></div>
+                    <select onchange="mudarEtapa(${e.id}, this.value)" aria-label="Etapa da encomenda" style="margin-top:8px; padding:8px; font-size:14px;">${opcoes}</select>
+                    <div class="enc-acoes">
+                        <button style="background:var(--success);" onclick="abrirPagamento(${e.id})" title="Registrar pagamento" aria-label="Registrar pagamento">💰</button>
+                        <button style="background:#25d366; color:#000;" onclick="whatsappEncomenda(${e.id})" title="Mensagem no WhatsApp" aria-label="Mensagem no WhatsApp">📲</button>
+                        <button style="background:#555;" onclick="editarEncomenda(${e.id})" title="Editar" aria-label="Editar encomenda">✏️</button>
+                        <button style="background:var(--danger);" onclick="excluirEncomenda(${e.id})" title="Excluir" aria-label="Excluir encomenda">🗑️</button>
+                    </div>
+                </div></div>`;
+            }).join('');
+        }
+
+        function preencherWhatsEncomenda() {
+            const c = acharCliente(document.getElementById('encCliente').value, '');
+            const campo = document.getElementById('encWhats');
+            if (c && c.whatsapp && !campo.value) campo.value = c.whatsapp;
+        }
+
+        function salvarEncomenda() {
+            const clienteNome = document.getElementById('encCliente').value.trim();
+            const whatsapp = document.getElementById('encWhats').value.trim();
+            const descricao = document.getElementById('encDesc').value.trim();
+            const valorTotal = parseFloat(document.getElementById('encValor').value);
+            const prazo = document.getElementById('encPrazo').value;
+            const entrega = document.getElementById('encEntrega').value;
+            const obs = document.getElementById('encObs').value.trim();
+            if (!clienteNome) { alert('Informe o cliente.'); return; }
+            if (!descricao) { alert('Descreva o que foi encomendado.'); return; }
+            if (isNaN(valorTotal) || valorTotal < 0) { alert('Informe o valor total.'); return; }
+            if (whatsapp && !numeroWhatsApp(whatsapp)) { alert('WhatsApp inválido. Use DDD + número, ex: (67) 99999-9999.'); return; }
+
+            const updates = {};
+            let cliente = acharCliente(clienteNome, whatsapp);
+            if (!cliente) {
+                cliente = { id: Date.now() + 1, nome: clienteNome, whatsapp, instagram: '', obs: '', criadoEm: Date.now() };
+                updates['clientes/' + cliente.id] = cliente;
+            } else if (whatsapp && !cliente.whatsapp) {
+                updates[`clientes/${cliente.id}/whatsapp`] = whatsapp;
+            }
+            const dados = { clienteId: cliente.id, clienteNome: cliente.nome, whatsapp: whatsapp || cliente.whatsapp || '', descricao, valorTotal, prazo, entrega, obs };
+
+            if (window.idEncomendaEditando) {
+                const id = window.idEncomendaEditando;
+                if (!window.encomendas.some(e => e.id === id)) { alert('Esta encomenda foi excluída.'); cancelarEdicaoEncomenda(); return; }
+                Object.entries(dados).forEach(([k, v]) => updates[`encomendas/${id}/${k}`] = v);
+                gravarComTrava('btnSalvarEncomenda', updates, () => cancelarEdicaoEncomenda());
+                return;
+            }
+            const id = Date.now();
+            const numero = window.encomendas.reduce((m, e) => Math.max(m, e.numero || 0), 0) + 1;
+            const nova = { id, numero, ...dados, etapa: 'orcado', criadoEm: Date.now() };
+            if (window.encomendaItensRascunho) nova.itens = window.encomendaItensRascunho;
+            updates['encomendas/' + id] = nova;
+            gravarComTrava('btnSalvarEncomenda', updates, () => {
+                cancelarEdicaoEncomenda();
+                document.getElementById('encFiltro').value = 'andamento'; renderizarEncomendas();
+                alert(`Encomenda #${numero} criada! Quando receber o sinal, toque em 💰 na encomenda.`);
+            });
+        }
+
+        function editarEncomenda(id) {
+            const e = window.encomendas.find(x => x.id === id); if (!e) return;
+            window.idEncomendaEditando = id; window.encomendaItensRascunho = null;
+            document.getElementById('encCliente').value = e.clienteNome;
+            document.getElementById('encWhats').value = e.whatsapp || '';
+            document.getElementById('encDesc').value = e.descricao;
+            document.getElementById('encValor').value = e.valorTotal;
+            document.getElementById('encPrazo').value = e.prazo || '';
+            garantirOpcao(document.getElementById('encEntrega'), e.entrega || 'Retirada');
+            document.getElementById('encObs').value = e.obs || '';
+            document.getElementById('encItensInfo').style.display = 'none';
+            document.getElementById('tituloEncomenda').textContent = `✏️ Editando encomenda #${e.numero}`;
+            document.getElementById('btnSalvarEncomenda').innerHTML = '🔄 Atualizar encomenda';
+            document.getElementById('btnCancelarEncomenda').style.display = 'block';
+            document.getElementById('cardFormEncomenda').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function cancelarEdicaoEncomenda() {
+            window.idEncomendaEditando = null; window.encomendaItensRascunho = null;
+            ['encCliente', 'encWhats', 'encDesc', 'encValor', 'encPrazo', 'encObs'].forEach(i => document.getElementById(i).value = '');
+            document.getElementById('encEntrega').selectedIndex = 0;
+            document.getElementById('encItensInfo').style.display = 'none';
+            document.getElementById('tituloEncomenda').textContent = '🤝 Nova Encomenda';
+            document.getElementById('btnSalvarEncomenda').innerHTML = '💾 Salvar encomenda';
+            document.getElementById('btnCancelarEncomenda').style.display = 'none';
+        }
+
+        function mudarEtapa(id, etapa) {
+            const e = window.encomendas.find(x => x.id === id); if (!e) return;
+            db.ref('encomendas/' + id).update({ etapa, etapaEm: Date.now() }).then(() => {
+                const falta = valorFalta(e);
+                if (etapa === 'entregue' && falta > 0 && confirm(`Encomenda #${e.numero} entregue, mas ainda faltam ${formatarMoeda(falta)}. Registrar o pagamento agora?`)) abrirPagamento(id);
+                else if (etapa === 'pronto' && confirm(`Avisar ${e.clienteNome} pelo WhatsApp que está pronta?`)) whatsappEncomenda(id);
+            }).catch(err => alert('Erro ao mudar a etapa: ' + err.message));
+        }
+
+        function excluirEncomenda(id) {
+            const e = window.encomendas.find(x => x.id === id); if (!e) return;
+            if (valorPago(e) > 0) {
+                alert(`A encomenda #${e.numero} já tem pagamentos lançados no Caixa. Para desistir dela, mude a etapa para "Cancelada" (o dinheiro continua no Caixa; se devolver, lance uma saída).`);
+                return;
+            }
+            if (!confirm(`Excluir a encomenda #${e.numero} de ${e.clienteNome}?`)) return;
+            if (window.idEncomendaEditando === id) cancelarEdicaoEncomenda();
+            db.ref('encomendas/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+        }
+
+        function whatsappEncomenda(id) {
+            const e = window.encomendas.find(x => x.id === id); if (!e) return;
+            const primeiro = e.clienteNome.split(' ')[0], falta = valorFalta(e), pago = valorPago(e);
+            const prazo = e.prazo ? e.prazo.split('-').reverse().join('/') : '';
+            let msg;
+            if (e.etapa === 'orcado') {
+                const sinal = Math.round((Number(e.valorTotal) || 0) * window.config.sinalPercentual) / 100;
+                msg = `Olá, ${primeiro}! Segue o orçamento da sua encomenda #${e.numero}:\n${e.descricao}\nTotal: ${formatarMoeda(Number(e.valorTotal) || 0)}` + (prazo ? `\nPrevisão de entrega: ${prazo}` : '') + (sinal > 0 && pago === 0 ? `\n\nPara confirmar, o sinal é de ${formatarMoeda(sinal)}.` : '');
+            } else if (e.etapa === 'pronto') {
+                msg = `Olá, ${primeiro}! Sua encomenda #${e.numero} (${e.descricao}) está pronta! 🎉` + (falta > 0 ? `\nValor restante: ${formatarMoeda(falta)}.` : '') + (e.entrega ? `\nForma de entrega: ${e.entrega}.` : '');
+            } else if (e.etapa === 'entregue') {
+                msg = `Olá, ${primeiro}! Obrigado pela compra! Esperamos que goste da sua encomenda #${e.numero}. 😊`;
+            } else if (e.etapa === 'cancelada') {
+                msg = `Olá, ${primeiro}! Sobre a encomenda #${e.numero} (${e.descricao}):`;
+            } else {
+                msg = `Olá, ${primeiro}! Sua encomenda #${e.numero} (${e.descricao}) está em produção: ${etapaInfo(e.etapa).nome}.` + (prazo ? `\nPrevisão de entrega: ${prazo}.` : '');
+            }
+            window.open(linkWhatsApp(numeroWhatsApp(e.whatsapp), msg), '_blank');
+        }
+
+        // Fila -> formulário de encomenda (itens, total e cliente).
+        function criarEncomendaDaFila() {
+            if (!window.filaItens.length) { alert('A Fila está vazia.'); return; }
+            const itens = [...window.filaItens].sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0)).map(i => ({ qtd: i.qtd, nome: i.nome, subtotal: i.subtotal }));
+            cancelarEdicaoEncomenda();
+            window.encomendaItensRascunho = itens;
+            document.getElementById('encCliente').value = document.getElementById('nomeClienteFila').value.trim();
+            document.getElementById('encWhats').value = document.getElementById('telefoneClienteFila').value.trim();
+            preencherWhatsEncomenda();
+            document.getElementById('encDesc').value = itens.map(i => `${i.qtd}x ${i.nome}`).join(', ');
+            document.getElementById('encValor').value = itens.reduce((s, i) => s + i.subtotal, 0).toFixed(2);
+            const info = document.getElementById('encItensInfo');
+            info.style.display = 'block'; info.textContent = `📋 ${itens.length} item(ns) vindos da Fila. A Fila continua igual.`;
+            abrirAba('tab-encomendas');
+            document.getElementById('cardFormEncomenda').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('encPrazo').focus();
+        }
+
+        // --- PAGAMENTOS DE ENCOMENDA (lançados no Caixa) ---
+        function calcularTaxaPara(valor, metodo) {
+            const cfg = TAXAS_MERCADO_PAGO[metodo] || TAXAS_MERCADO_PAGO.sem_taxa;
+            const taxaPercentual = metodo === 'sem_taxa' ? 0 : cfg.taxa;
+            const taxaValor = valor * taxaPercentual / 100;
+            return { metodo, label: cfg.label, taxaPercentual, taxaValor, valorLiquido: valor - taxaValor };
+        }
+
+        function abrirPagamento(id) {
+            const e = window.encomendas.find(x => x.id === id); if (!e) return;
+            const pago = valorPago(e), falta = valorFalta(e);
+            if (falta <= 0 && !confirm(`A encomenda #${e.numero} já está quitada. Registrar outro pagamento mesmo assim?`)) return;
+            window.pagamentoEncomendaId = id;
+            const sugestao = pago === 0 ? Math.round((Number(e.valorTotal) || 0) * window.config.sinalPercentual) / 100 : falta;
+            document.getElementById('pagInfo').innerHTML = `#${e.numero} · ${esc(e.clienteNome)} — Total ${formatarMoeda(Number(e.valorTotal) || 0)} · Pago ${formatarMoeda(pago)} · <strong>Falta ${formatarMoeda(falta)}</strong>` + (pago === 0 ? `<br>Sugestão: sinal de ${window.config.sinalPercentual}%.` : '');
+            document.getElementById('pagValor').value = sugestao > 0 ? sugestao.toFixed(2) : '';
+            const sel = document.getElementById('pagForma');
+            sel.innerHTML = Object.entries(TAXAS_MERCADO_PAGO).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+            sel.value = 'sem_taxa';
+            document.getElementById('pagData').value = obterDataLocalISO();
+            atualizarResumoPagamento();
+            document.getElementById('modalPagamento').style.display = 'flex';
+        }
+
+        function atualizarResumoPagamento() {
+            const valor = parseFloat(document.getElementById('pagValor').value) || 0;
+            const r = calcularTaxaPara(valor, document.getElementById('pagForma').value);
+            document.getElementById('pagResumo').innerHTML = r.taxaPercentual > 0 && valor > 0
+                ? `Taxa ${r.taxaPercentual.toFixed(2).replace('.', ',')}%: <strong style="color:var(--danger)">${formatarMoeda(r.taxaValor)}</strong> · Entra no Caixa: <strong style="color:var(--success)">${formatarMoeda(r.valorLiquido)}</strong>`
+                : `Entra no Caixa: <strong style="color:var(--success)">${formatarMoeda(valor)}</strong>`;
+        }
+
+        function fecharPagamento() {
+            window.pagamentoEncomendaId = null;
+            document.getElementById('modalPagamento').style.display = 'none';
+        }
+
+        function confirmarPagamento() {
+            const e = window.encomendas.find(x => x.id === window.pagamentoEncomendaId);
+            if (!e) { fecharPagamento(); return; }
+            const valor = Math.round((parseFloat(document.getElementById('pagValor').value) || 0) * 100) / 100;
+            const data = document.getElementById('pagData').value;
+            if (valor <= 0) { alert('Informe o valor recebido.'); return; }
+            if (!data) { alert('Informe a data.'); return; }
+            const pago = valorPago(e), falta = valorFalta(e);
+            if (valor > falta + 0.005 && falta > 0 && !confirm(`O valor é maior do que falta (${formatarMoeda(falta)}). Registrar mesmo assim?`)) return;
+            const tipo = pago === 0 ? (valor + 0.005 >= Number(e.valorTotal) ? 'Pagamento' : 'Sinal') : (valor + 0.005 >= falta ? 'Restante' : 'Parcial');
+            const r = calcularTaxaPara(valor, document.getElementById('pagForma').value);
+            const caixaId = Date.now();
+            const pagamentoId = db.ref(`encomendas/${e.id}/pagamentos`).push().key;
+            const transacao = {
+                id: caixaId, data, tipo: 'entrada', categoria: 'Vendas',
+                descricao: `${tipo} encomenda #${e.numero} - ${e.clienteNome}`,
+                valor: r.valorLiquido, valorBruto: valor, formaPagamento: r.metodo, formaPagamentoLabel: r.label,
+                taxaPercentual: r.taxaPercentual, taxaValor: r.taxaValor, skuVenda: '', qtdVendida: 0,
+                encomendaId: e.id, pagamentoId
+            };
+            const updates = {
+                [`caixa/${caixaId}`]: transacao,
+                [`encomendas/${e.id}/pagamentos/${pagamentoId}`]: { valor, data, forma: r.metodo, tipo, caixaId }
+            };
+            // Recebeu o sinal: a encomenda está aprovada.
+            if (e.etapa === 'orcado') { updates[`encomendas/${e.id}/etapa`] = 'aprovado'; updates[`encomendas/${e.id}/etapaEm`] = Date.now(); }
+            gravarComTrava('btnConfirmarPagamento', updates, () => {
+                fecharPagamento();
+                alert(`${tipo} de ${formatarMoeda(valor)} registrado na encomenda #${e.numero} e lançado no Caixa.`);
+            });
+        }
+
         function salvarTelefoneFila() {
             db.ref('filaTelefone').set(document.getElementById('telefoneClienteFila').value.trim()).catch(err => alert('Erro ao salvar o telefone: ' + err.message));
         }
@@ -2667,6 +3164,9 @@ body { overflow-x: hidden; }
                 const custoUnit = (orig?.skuVenda === transacao.skuVenda && typeof orig.custoUnit === 'number') ? orig.custoUnit : window.estoqueSalvo.find(i => i.sku === transacao.skuVenda)?.custo;
                 if (typeof custoUnit === 'number') { transacao.custoUnit = custoUnit; transacao.custoTotal = custoUnit * transacao.qtdVendida; }
             }
+            // Lançamento que veio de um pagamento de encomenda continua ligado a ela.
+            const origEnc = window.transacaoCaixaOriginal;
+            if (origEnc?.encomendaId && origEnc.pagamentoId) { transacao.encomendaId = origEnc.encomendaId; transacao.pagamentoId = origEnc.pagamentoId; }
             if (anexo) transacao.anexoEm = Date.now();
             else if (window.transacaoCaixaOriginal?.anexoEm) transacao.anexoEm = window.transacaoCaixaOriginal.anexoEm;
 
@@ -2679,6 +3179,10 @@ body { overflow-x: hidden; }
             }
             updates[`caixa/${id}`] = transacao;
             if (anexo) updates[`imagens/caixa/${id}`] = anexo;
+            if (transacao.encomendaId && window.encomendas.some(e => e.id === transacao.encomendaId && e.pagamentos?.[transacao.pagamentoId])) {
+                const p = `encomendas/${transacao.encomendaId}/pagamentos/${transacao.pagamentoId}/`;
+                updates[p + 'valor'] = valorBruto; updates[p + 'data'] = data; updates[p + 'forma'] = pagamento.metodo;
+            }
 
             const editando = !!window.idCaixaEditando;
             const envio = db.ref().update(updates);
@@ -2712,7 +3216,12 @@ body { overflow-x: hidden; }
             // Se era venda com SKU, devolve as unidades ao estoque na mesma gravação.
             const updates = calcularAtualizacoesEstoqueCaixa(t, '', 0);
             const devolve = Object.keys(updates).length > 0;
-            const aviso = devolve ? `\n\n${t.qtdVendida} un. do SKU ${t.skuVenda} voltarão ao estoque.` : '';
+            let aviso = devolve ? `\n\n${t.qtdVendida} un. do SKU ${t.skuVenda} voltarão ao estoque.` : '';
+            const enc = t.encomendaId ? window.encomendas.find(e => e.id === t.encomendaId) : null;
+            if (enc?.pagamentos?.[t.pagamentoId]) {
+                aviso += `\n\nO pagamento também sairá da encomenda #${enc.numero}.`;
+                updates[`encomendas/${enc.id}/pagamentos/${t.pagamentoId}`] = null;
+            }
             if (!confirm('Apagar este lançamento?' + aviso)) return;
             updates[`caixa/${id}`] = null;
             updates[`imagens/caixa/${id}`] = null;
@@ -2977,8 +3486,8 @@ body { overflow-x: hidden; }
             try {
                 const imagens = (await db.ref('imagens').once('value')).val() || {};
                 const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
-                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, taxas, imagens,
-                    configuracoes: { multiplicadores: window.config.multiplicadores, viabilidade: window.config.viabilidade, materiais: window.config.materiais, estoqueMinimo: window.config.estoqueMinimo } };
+                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, clientes: window.clientes, encomendas: window.encomendas, taxas, imagens,
+                    configuracoes: { multiplicadores: window.config.multiplicadores, viabilidade: window.config.viabilidade, materiais: window.config.materiais, estoqueMinimo: window.config.estoqueMinimo, sinalPercentual: window.config.sinalPercentual } };
                 const url = URL.createObjectURL(new Blob([JSON.stringify(completo)], { type: "application/json" }));
                 const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -3001,9 +3510,9 @@ body { overflow-x: hidden; }
                     // As fotos vão primeiro, para nenhum registro apontar para foto que ainda não chegou.
                     ['orcamentos', 'caixa'].forEach(no => Object.entries(obj.imagens?.[no] || {}).forEach(([id, foto]) => gravacoes.push([`imagens/${no}/${id}`, foto])));
                     juntar('orcamentos', obj.orcamentos, 'id'); juntar('caixa', obj.caixa, 'id'); juntar('impressoras', obj.impressoras, 'id');
-                    juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id');
+                    juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id'); juntar('clientes', obj.clientes, 'id'); juntar('encomendas', obj.encomendas, 'id');
                     if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
-                    ['multiplicadores', 'viabilidade', 'materiais', 'estoqueMinimo'].forEach(k => { if (obj.configuracoes?.[k] !== undefined) gravacoes.push(['configuracoes/' + k, obj.configuracoes[k]]); });
+                    ['multiplicadores', 'viabilidade', 'materiais', 'estoqueMinimo', 'sinalPercentual'].forEach(k => { if (obj.configuracoes?.[k] !== undefined) gravacoes.push(['configuracoes/' + k, obj.configuracoes[k]]); });
                     if (!gravacoes.length) throw new Error('vazio');
                 } catch (_) { alert('Arquivo inválido. Nada foi alterado.'); return; }
                 if (!window.nuvemConectada) { alert('Conecte-se à internet para restaurar.'); return; }
