@@ -179,6 +179,16 @@
         #modalAnexo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; flex-direction:column; padding: 15px; box-sizing: border-box; }
         .modal-fundo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; padding:15px; box-sizing:border-box; }
         .modal-caixa { background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
+        #vrBox > summary { cursor:pointer; list-style:none; font-size:17px; font-weight:bold; color:var(--accent); }
+        #vrBox > summary::-webkit-details-marker { display:none; }
+        .vr-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px; max-height:340px; overflow-y:auto; padding:2px; }
+        .vr-prod { position:relative; background:#262626; border:1px solid #3a3a3a; border-radius:8px; padding:10px 8px; color:#fff; text-align:left; cursor:pointer; min-height:74px; font-size:13px; line-height:1.3; }
+        .vr-prod:active { transform:scale(.97); }
+        .vr-prod.no-carrinho { border-color:var(--accent); background:#2e2218; }
+        .vr-prod:disabled { opacity:.35; cursor:not-allowed; }
+        .vr-prod .vr-qtd { position:absolute; top:-6px; right:-6px; background:var(--accent); color:#fff; border-radius:12px; padding:2px 7px; font-size:12px; font-weight:bold; }
+        .vr-linha { display:flex; align-items:center; gap:6px; padding:7px 0; border-bottom:1px solid #2d2d2d; font-size:14px; }
+        .vr-linha button { background:#444; color:#fff; border:none; border-radius:6px; min-width:34px; min-height:34px; font-weight:bold; cursor:pointer; }
         .etapa-badge { display:inline-block; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:bold; color:#000; }
         .enc-card.atrasada { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
         .enc-card.vencendo { border-color: var(--warning); }
@@ -1028,6 +1038,33 @@ body { overflow-x: hidden; }
 
         <!-- ABA 5: Fluxo de Caixa (Com Integração de Vendas por SKU) -->
         <div id="tab-caixa" class="tab-content">
+            <details id="vrBox" class="card" style="margin-bottom:20px;" open>
+                <summary>🛒 Venda rápida (feira / balcão) <span style="font-size:12px; color:var(--text-muted); font-weight:normal;">— toque para abrir ou fechar</span></summary>
+                <div id="vrResumoDia" style="background:#181818; border:1px solid var(--border); border-radius:8px; padding:10px; margin:12px 0; font-size:13px;"></div>
+                <div class="layout-grid">
+                    <div>
+                        <div class="search-container" style="margin-bottom:8px;"><input type="text" id="vrBusca" placeholder="🔍 Buscar produto ou SKU..." oninput="renderizarVendaRapida()"></div>
+                        <div class="vr-grid" id="vrProdutos"></div>
+                        <div class="form-row" style="margin-top:10px;">
+                            <div class="form-group" style="flex:2;"><label for="vrAvulsoNome">Item sem SKU</label><input type="text" id="vrAvulsoNome" placeholder="Ex: Chaveiro avulso"></div>
+                            <div class="form-group"><label for="vrAvulsoValor">Valor (R$)</label><input type="number" id="vrAvulsoValor" step="0.01" min="0"></div>
+                        </div>
+                        <button class="btn-backup" onclick="adicionarAvulso()" style="width:100%;">➕ Adicionar item sem SKU</button>
+                    </div>
+                    <div>
+                        <div id="vrCarrinho"></div>
+                        <div class="form-row" style="margin-top:10px;">
+                            <div class="form-group"><label for="vrDesconto">Desconto (R$)</label><input type="number" id="vrDesconto" step="0.01" min="0" value="0" oninput="renderizarCarrinho()"></div>
+                            <div class="form-group"><label for="vrForma">Pagamento</label><select id="vrForma" onchange="renderizarCarrinho()"></select></div>
+                        </div>
+                        <div class="form-group"><label for="vrLocal">Local da venda</label><input type="text" id="vrLocal" value="Feira" onchange="lembrarLocalVenda()"></div>
+                        <div id="vrTotal" style="font-size:20px; font-weight:bold; text-align:right; margin:8px 0;"></div>
+                        <button class="btn-salvar" id="btnFinalizarVenda" onclick="finalizarVendaRapida()" style="background:var(--success);">✅ Finalizar venda</button>
+                        <div id="vrUltima" style="display:none; margin-top:10px; background:#10301f; border:1px solid var(--success); border-radius:8px; padding:10px; font-size:13px;"></div>
+                    </div>
+                </div>
+            </details>
+
             <div class="caixa-resumo-grid">
                 <div class="caixa-card"><h3 id="rotuloEntradasCaixa">Entradas do mês</h3><div class="valor valor-entrada" id="caixaEntradas">R$ 0,00</div></div>
                 <div class="caixa-card"><h3 id="rotuloSaidasCaixa">Saídas do mês</h3><div class="valor valor-saida" id="caixaSaidas">R$ 0,00</div></div>
@@ -1352,6 +1389,8 @@ body { overflow-x: hidden; }
         };
         window.configCarregada = false;
         window.impressoras = [];
+        window.carrinho = {};      // sku -> quantidade (venda rápida)
+        window.avulsos = [];       // itens sem SKU da venda rápida
         window.clientes = [];
         window.encomendas = [];
         window.idClienteEditando = null;
@@ -1481,6 +1520,7 @@ body { overflow-x: hidden; }
                 window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarCaixa();
                 renderizarRankingVendas();
+                renderizarVendaRapida();
                 atualizarStatusFotos();
                 checarBackup();
             });
@@ -1500,7 +1540,7 @@ body { overflow-x: hidden; }
                 renderizarFilamentos();
             });
 
-            db.ref('configuracoes/taxas').on('value', snap => aplicarTaxas(snap.val()));
+            db.ref('configuracoes/taxas').on('value', snap => { aplicarTaxas(snap.val()); renderizarCarrinho(); });
 
             db.ref('configuracoes').on('value', snap => aplicarConfig(snap.val() || {}));
 
@@ -1525,6 +1565,7 @@ body { overflow-x: hidden; }
                 renderizarEstoque();
                 atualizarDropdownVendaEstoque();
                 renderizarRankingVendas();
+                renderizarVendaRapida();
             });
         }
 
@@ -2817,6 +2858,169 @@ body { overflow-x: hidden; }
             });
         }
 
+        // --- VENDA RÁPIDA (FEIRA / BALCÃO) ---
+        // Cada produto vira um lançamento no Caixa (para estoque, ranking e lucro funcionarem),
+        // todos com o mesmo vendaId, para poder desfazer a venda inteira de uma vez.
+        try {
+            if (localStorage.getItem('vrAberta') === '0') document.getElementById('vrBox').open = false;
+            const local = localStorage.getItem('vrLocal'); if (local) document.getElementById('vrLocal').value = local;
+        } catch (_) {}
+        document.getElementById('vrBox').addEventListener('toggle', () => lembrarVendaRapidaAberta());
+        function lembrarVendaRapidaAberta() { try { localStorage.setItem('vrAberta', document.getElementById('vrBox').open ? '1' : '0'); } catch (_) {} }
+        function lembrarLocalVenda() { try { localStorage.setItem('vrLocal', document.getElementById('vrLocal').value.trim()); } catch (_) {} }
+
+        function renderizarVendaRapida() {
+            // Mais vendidos nos últimos 30 dias aparecem primeiro.
+            const limite = obterDataLocalISO(new Date(Date.now() - 30 * 86400000)), vendidos = {};
+            window.fluxoCaixa.forEach(t => { if (t.skuVenda && t.data >= limite) vendidos[t.skuVenda] = (vendidos[t.skuVenda] || 0) + (Number(t.qtdVendida) || 0); });
+            const busca = normalizar(document.getElementById('vrBusca').value);
+            const prods = window.estoqueSalvo
+                .filter(i => !busca || normalizar(`${i.sku} ${i.nome} ${i.cor} ${i.material}`).includes(busca))
+                .sort((a, b) => (vendidos[b.sku] || 0) - (vendidos[a.sku] || 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+            document.getElementById('vrProdutos').innerHTML = prods.length ? prods.map(i => {
+                const noCarrinho = window.carrinho[i.sku] || 0, livre = (Number(i.stock) || 0) - noCarrinho;
+                return `<button class="vr-prod ${noCarrinho ? 'no-carrinho' : ''}" onclick="adicionarAoCarrinho('${i.sku}')" ${livre <= 0 ? 'disabled' : ''}>
+                    ${noCarrinho ? `<span class="vr-qtd">${noCarrinho}</span>` : ''}
+                    <strong>${esc(i.nome)}</strong><br><span style="color:var(--text-muted);">${esc(i.cor)}</span><br>
+                    <span style="color:var(--accent); font-weight:bold;">${formatarMoeda(Number(i.preco) || 0)}</span> <span style="font-size:11px; color:var(--text-muted);">· ${Math.max(0, livre)} un.</span></button>`;
+            }).join('') : `<div class="empty-state">${window.estoqueSalvo.length ? 'Nenhum produto encontrado.' : 'Cadastre produtos na aba Estoque.'}</div>`;
+            renderizarCarrinho();
+            renderizarResumoDia();
+        }
+
+        function adicionarAoCarrinho(sku) {
+            const item = window.estoqueSalvo.find(i => i.sku === sku); if (!item) return;
+            if ((window.carrinho[sku] || 0) >= (Number(item.stock) || 0)) { alert(`Só há ${item.stock} un. de ${item.nome} em estoque.`); return; }
+            window.carrinho[sku] = (window.carrinho[sku] || 0) + 1;
+            renderizarVendaRapida();
+        }
+
+        function mudarQtdCarrinho(sku, delta) {
+            const item = window.estoqueSalvo.find(i => i.sku === sku);
+            const nova = (window.carrinho[sku] || 0) + delta;
+            if (item && nova > (Number(item.stock) || 0)) { alert(`Só há ${item.stock} un. em estoque.`); return; }
+            if (nova <= 0) delete window.carrinho[sku]; else window.carrinho[sku] = nova;
+            renderizarVendaRapida();
+        }
+
+        function adicionarAvulso() {
+            const nome = document.getElementById('vrAvulsoNome').value.trim();
+            const valor = parseFloat(document.getElementById('vrAvulsoValor').value);
+            if (!nome) { alert('Informe o nome do item.'); return; }
+            if (isNaN(valor) || valor <= 0) { alert('Informe o valor do item.'); return; }
+            window.avulsos.push({ nome, valor });
+            document.getElementById('vrAvulsoNome').value = ''; document.getElementById('vrAvulsoValor').value = '';
+            renderizarCarrinho();
+        }
+
+        function removerAvulso(idx) { window.avulsos.splice(idx, 1); renderizarCarrinho(); }
+
+        // Monta as linhas da venda e os totais (desconto repartido proporcionalmente).
+        function montarVenda() {
+            // Produto excluído do estoque sai do carrinho.
+            Object.keys(window.carrinho).forEach(sku => { if (!window.estoqueSalvo.some(i => i.sku === sku)) delete window.carrinho[sku]; });
+            const linhas = [
+                ...Object.entries(window.carrinho).map(([sku, qtd]) => { const i = window.estoqueSalvo.find(x => x.sku === sku); return { sku, qtd, nome: i.nome, cor: i.cor, bruto: (Number(i.preco) || 0) * qtd, custo: i.custo }; }),
+                ...window.avulsos.map((a, idx) => ({ avulso: idx, qtd: 1, nome: a.nome, bruto: a.valor }))
+            ];
+            const subtotal = linhas.reduce((s, l) => s + l.bruto, 0);
+            const desconto = Math.min(subtotal, Math.max(0, parseFloat(document.getElementById('vrDesconto').value) || 0));
+            const total = Math.round((subtotal - desconto) * 100) / 100;
+            const forma = document.getElementById('vrForma').value || 'sem_taxa';
+            return { linhas, subtotal, desconto, total, forma, taxa: calcularTaxaPara(total, forma) };
+        }
+
+        function renderizarCarrinho() {
+            const sel = document.getElementById('vrForma');
+            const formaAtual = sel.value || 'sem_taxa';
+            sel.innerHTML = Object.entries(TAXAS_MERCADO_PAGO).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+            sel.value = formaAtual;
+            const v = montarVenda();
+            document.getElementById('vrCarrinho').innerHTML = v.linhas.length ? v.linhas.map(l => l.sku
+                ? `<div class="vr-linha"><button onclick="mudarQtdCarrinho('${l.sku}', -1)" aria-label="Menos">−</button><strong style="min-width:22px; text-align:center;">${l.qtd}</strong><button onclick="mudarQtdCarrinho('${l.sku}', 1)" aria-label="Mais">+</button><span style="flex:1;">${esc(l.nome)} <span style="color:var(--text-muted); font-size:12px;">${esc(l.cor)}</span></span><span>${formatarMoeda(l.bruto)}</span></div>`
+                : `<div class="vr-linha"><button onclick="removerAvulso(${l.avulso})" aria-label="Remover" style="background:var(--danger);">X</button><span style="flex:1;">${esc(l.nome)} <span style="color:var(--text-muted); font-size:12px;">sem SKU</span></span><span>${formatarMoeda(l.bruto)}</span></div>`).join('')
+                : '<div class="empty-state" style="padding:15px;">Toque nos produtos para montar a venda.</div>';
+            const taxaTxt = v.taxa.taxaPercentual > 0 && v.total > 0 ? `<div style="font-size:12px; color:var(--text-muted); font-weight:normal;">Taxa ${formatarMoeda(v.taxa.taxaValor)} · entra ${formatarMoeda(v.taxa.valorLiquido)}</div>` : '';
+            document.getElementById('vrTotal').innerHTML = `${v.desconto > 0 ? `<div style="font-size:12px; color:var(--text-muted); font-weight:normal;">Subtotal ${formatarMoeda(v.subtotal)} − desconto ${formatarMoeda(v.desconto)}</div>` : ''}Total: <span style="color:var(--accent);">${formatarMoeda(v.total)}</span>${taxaTxt}`;
+        }
+
+        function limparCarrinho() {
+            window.carrinho = {}; window.avulsos = [];
+            document.getElementById('vrDesconto').value = '0';
+            renderizarVendaRapida();
+        }
+
+        function finalizarVendaRapida() {
+            const v = montarVenda();
+            if (!v.linhas.length) { alert('Adicione pelo menos um produto.'); return; }
+            if (v.total <= 0) { alert('O total da venda precisa ser maior que zero.'); return; }
+            for (const l of v.linhas) {
+                const item = l.sku && window.estoqueSalvo.find(i => i.sku === l.sku);
+                if (item && l.qtd > (Number(item.stock) || 0)) { alert(`Estoque insuficiente: ${item.nome} tem ${item.stock} un.`); renderizarVendaRapida(); return; }
+            }
+            const vendaId = Date.now(), data = obterDataLocalISO(), canal = document.getElementById('vrLocal').value.trim() || 'Feira';
+            const fator = v.subtotal > 0 ? v.total / v.subtotal : 0;
+            let restante = v.total;
+            const updates = {};
+            v.linhas.forEach((l, idx) => {
+                // A última linha fica com a sobra do arredondamento, para a soma bater com o total.
+                const bruto = idx === v.linhas.length - 1 ? Math.round(restante * 100) / 100 : Math.round(l.bruto * fator * 100) / 100;
+                restante -= bruto;
+                const r = calcularTaxaPara(bruto, v.forma);
+                const id = vendaId + idx;
+                const t = {
+                    id, data, tipo: 'entrada', categoria: 'Vendas',
+                    descricao: `${canal}: ${l.qtd}x ${l.nome}${l.cor ? ` (${l.cor})` : ''}${v.desconto > 0 ? ' c/ desconto' : ''}`,
+                    valor: r.valorLiquido, valorBruto: bruto, formaPagamento: r.metodo, formaPagamentoLabel: r.label,
+                    taxaPercentual: r.taxaPercentual, taxaValor: r.taxaValor,
+                    skuVenda: l.sku || '', qtdVendida: l.sku ? l.qtd : 0, vendaId, canal
+                };
+                if (l.sku && typeof l.custo === 'number') { t.custoUnit = l.custo; t.custoTotal = l.custo * l.qtd; }
+                updates[`caixa/${id}`] = t;
+                if (l.sku) updates[`estoque/${l.sku}/stock`] = (Number(window.estoqueSalvo.find(i => i.sku === l.sku).stock) || 0) - l.qtd;
+            });
+            gravarComTrava('btnFinalizarVenda', updates, () => {
+                limparCarrinho();
+                const caixa = document.getElementById('vrUltima');
+                caixa.style.display = 'block';
+                caixa.innerHTML = `✅ Venda registrada: <strong>${formatarMoeda(v.total)}</strong> (${esc(TAXAS_MERCADO_PAGO[v.forma].label)}). <button class="btn-backup" style="flex:none; padding:5px 10px; margin-left:6px;" onclick="desfazerVenda(${vendaId})">↩️ Desfazer</button>`;
+            });
+        }
+
+        function desfazerVenda(vendaId) {
+            const ts = window.fluxoCaixa.filter(t => t.vendaId === vendaId);
+            if (!ts.length) { document.getElementById('vrUltima').style.display = 'none'; return; }
+            const total = ts.reduce((s, t) => s + (Number(t.valorBruto) || 0), 0);
+            if (!confirm(`Desfazer a venda de ${formatarMoeda(total)}? Os produtos voltam ao estoque.`)) return;
+            const updates = {}, devolver = {};
+            ts.forEach(t => {
+                updates[`caixa/${t.id}`] = null; updates[`imagens/caixa/${t.id}`] = null;
+                if (t.skuVenda && t.qtdVendida > 0) devolver[t.skuVenda] = (devolver[t.skuVenda] || 0) + Number(t.qtdVendida);
+            });
+            Object.entries(devolver).forEach(([sku, qtd]) => {
+                const item = window.estoqueSalvo.find(i => i.sku === sku);
+                if (item) updates[`estoque/${sku}/stock`] = (Number(item.stock) || 0) + qtd;
+            });
+            db.ref().update(updates).then(() => { document.getElementById('vrUltima').style.display = 'none'; })
+                .catch(err => alert('Erro ao desfazer: ' + err.message));
+        }
+
+        // Para conferir o dinheiro no fim do dia.
+        function renderizarResumoDia() {
+            const hoje = obterDataLocalISO();
+            const ts = window.fluxoCaixa.filter(t => t.vendaId && t.data === hoje);
+            const el = document.getElementById('vrResumoDia');
+            if (!ts.length) { el.innerHTML = '📅 <strong>Hoje:</strong> nenhuma venda rápida ainda.'; return; }
+            const vendas = new Set(ts.map(t => t.vendaId)).size;
+            const pecas = ts.reduce((s, t) => s + (Number(t.qtdVendida) || 0), 0);
+            const bruto = ts.reduce((s, t) => s + (Number(t.valorBruto) || 0), 0);
+            const liquido = ts.reduce((s, t) => s + (Number(t.valor) || 0), 0);
+            const porForma = {};
+            ts.forEach(t => { const k = t.formaPagamentoLabel || '-'; porForma[k] = (porForma[k] || 0) + (Number(t.valorBruto) || 0); });
+            el.innerHTML = `📅 <strong>Hoje:</strong> ${vendas} venda(s) · ${pecas} peça(s) com SKU · <strong style="color:var(--accent);">${formatarMoeda(bruto)}</strong> (líquido ${formatarMoeda(liquido)})<br>`
+                + Object.entries(porForma).map(([k, v]) => `<span style="display:inline-block; margin:4px 10px 0 0;">${esc(k)}: <strong>${formatarMoeda(v)}</strong></span>`).join('');
+        }
+
         function salvarTelefoneFila() {
             db.ref('filaTelefone').set(document.getElementById('telefoneClienteFila').value.trim()).catch(err => alert('Erro ao salvar o telefone: ' + err.message));
         }
@@ -3166,6 +3370,7 @@ body { overflow-x: hidden; }
             }
             // Lançamento que veio de um pagamento de encomenda continua ligado a ela.
             const origEnc = window.transacaoCaixaOriginal;
+            if (origEnc?.vendaId) { transacao.vendaId = origEnc.vendaId; if (origEnc.canal) transacao.canal = origEnc.canal; }
             if (origEnc?.encomendaId && origEnc.pagamentoId) { transacao.encomendaId = origEnc.encomendaId; transacao.pagamentoId = origEnc.pagamentoId; }
             if (anexo) transacao.anexoEm = Date.now();
             else if (window.transacaoCaixaOriginal?.anexoEm) transacao.anexoEm = window.transacaoCaixaOriginal.anexoEm;
