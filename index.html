@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>CiA Collectibles 3D - Gestão em Nuvem</title>
+    <!-- App instalável (tela inicial do celular / computador) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#121212">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CiA 3D">
     
     <!-- Bibliotecas do Firebase, Auth e Gráficos -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -168,6 +177,10 @@
         .bg-saida { background-color: var(--danger); }
 
         #modalAnexo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; flex-direction:column; padding: 15px; box-sizing: border-box; }
+        .modal-fundo { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; padding:15px; box-sizing:border-box; }
+        .modal-caixa { background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
+        .barra-rolo { background:#333; border-radius:4px; height:8px; overflow:hidden; margin-top:4px; min-width:90px; }
+        .barra-rolo div { height:100%; }
         .modal-content { background:#1e1e1e; padding:15px; border-radius:8px; max-width:100%; max-height:90%; display:flex; flex-direction:column; align-items:center; border: 1px solid var(--accent); box-sizing: border-box; }
         .modal-content img { max-width:100%; max-height:65vh; object-fit:contain; margin-bottom:15px; border-radius: 4px;}
 
@@ -643,6 +656,19 @@ body { overflow-x: hidden; }
         </div>
     </div>
 
+    <!-- MODAL: REGISTRAR USO DE FILAMENTO -->
+    <div id="modalConsumo" class="modal-fundo no-print">
+        <div class="modal-caixa">
+            <h3 style="color:var(--accent); margin-top:0; font-size:16px;">🧵 Registrar uso de filamento</h3>
+            <p id="consumoInfo" style="color:var(--text-muted); font-size:13px;"></p>
+            <div class="form-group"><label for="consumoRolo">Rolo usado</label><select id="consumoRolo"></select></div>
+            <div class="form-group"><label for="consumoGramas">Gramas usadas</label><input type="number" id="consumoGramas" min="0" step="1"></div>
+            <div class="checkbox-group" id="consumoFilaBox"><input type="checkbox" id="consumoRemoverFila" checked><label for="consumoRemoverFila" style="margin:0; font-size:13px; color:var(--text-main);">Tirar este item da Fila</label></div>
+            <button class="btn-salvar" id="btnConfirmarConsumo" onclick="confirmarConsumo()">✅ Confirmar</button>
+            <button class="btn-cancelar" style="display:block;" onclick="fecharConsumo()">Cancelar</button>
+        </div>
+    </div>
+
     <!-- VISÃO DE IMPRESSÃO (PDF) -->
     <div id="print-invoice">
         <div class="invoice-header">
@@ -690,7 +716,7 @@ body { overflow-x: hidden; }
         <div class="tab-nav">
             <button class="tab-btn active" id="btn-tab-orcamento" onclick="abrirAba('tab-orcamento')">📝 Nova Peça</button>
             <button class="tab-btn" id="btn-tab-galeria" onclick="abrirAba('tab-galeria')">📂 Galeria</button>
-            <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque</button>
+            <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque <span class="badge" id="badge-filamento" style="display:none;" title="Filamento acabando">⚠️</span></button>
             <button class="tab-btn" id="btn-tab-fila" onclick="abrirAba('tab-fila')">📋 Fila <span class="badge" id="badge-fila">0</span></button>
             <button class="tab-btn" id="btn-tab-caixa" onclick="abrirAba('tab-caixa')">📊 Caixa</button>
             <button class="tab-btn" id="btn-tab-config" onclick="abrirAba('tab-config')">⚙️ Ajustes</button>
@@ -850,6 +876,10 @@ body { overflow-x: hidden; }
                             <input type="number" id="estPreco" step="0.01" placeholder="0.00">
                         </div>
                         <div class="form-group">
+                            <label>Custo de Produção (R$/un.)</label>
+                            <input type="number" id="estCusto" step="0.01" min="0" placeholder="Opcional">
+                        </div>
+                        <div class="form-group">
                             <label id="rotuloQtdVariante">Qtd. Inicial Pronta</label>
                             <input type="number" id="estQtd" value="1" min="0">
                         </div>
@@ -892,11 +922,37 @@ body { overflow-x: hidden; }
                 </div>
             </div>
 
+            <div class="card" style="margin-top:20px;" id="cardFilamentos">
+                <h2 id="tituloRolo">🧵 Filamentos (rolos)</h2>
+                <div id="alertaFilamento" style="display:none; background:#3a2a00; border:1px solid var(--warning); color:var(--warning); border-radius:8px; padding:10px; margin-bottom:12px; font-size:13px;"></div>
+                <div class="form-row">
+                    <div class="form-group"><label for="rolMaterial">Material</label>
+                        <select id="rolMaterial"><option>PLA</option><option>PETG</option><option>Silk</option><option>ABS</option><option>TPU</option><option>Outro</option></select>
+                    </div>
+                    <div class="form-group"><label for="rolCor">Cor</label><input type="text" id="rolCor" placeholder="Ex: Preto"></div>
+                    <div class="form-group"><label for="rolPeso">Peso do rolo (g)</label><input type="number" id="rolPeso" value="1000" min="1" step="1"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" id="grupoRolRestante" style="display:none;"><label for="rolRestante">Restante (g)</label><input type="number" id="rolRestante" min="0" step="1"></div>
+                    <div class="form-group"><label for="rolPreco">Preço pago (R$)</label><input type="number" id="rolPreco" min="0" step="0.01" placeholder="Opcional"></div>
+                    <div class="form-group"><label for="rolMinimo">Avisar abaixo de (g)</label><input type="number" id="rolMinimo" value="150" min="0" step="1"></div>
+                </div>
+                <button class="btn-salvar" id="btnSalvarRolo" onclick="salvarRolo()">➕ Adicionar rolo</button>
+                <button class="btn-cancelar" id="btnCancelarRolo" onclick="cancelarEdicaoRolo()">❌ Cancelar Edição</button>
+                <div class="table-responsive" style="margin-top:15px;">
+                    <table class="batch-table">
+                        <thead><tr><th>Rolo</th><th>Restante</th><th>R$/kg</th><th style="text-align:center;">Ações</th></tr></thead>
+                        <tbody id="tabelaFilamentos"></tbody>
+                    </table>
+                </div>
+                <p style="color:var(--text-muted); font-size:12px; margin-bottom:0;">Na aba Fila, toque em ✅ quando terminar uma impressão para descontar o filamento usado.</p>
+            </div>
+
             <div class="card" style="margin-top:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
                     <div>
                         <h2 style="border:none; margin:0; padding:0;">🏆 Ranking de Vendas</h2>
-                        <p style="color:var(--text-muted); font-size:12px; margin:5px 0 0;">Baseado nas vendas lançadas no Caixa e vinculadas a um SKU.</p>
+                        <p style="color:var(--text-muted); font-size:12px; margin:5px 0 0;">Baseado nas vendas lançadas no Caixa e vinculadas a um SKU. Lucro = valor líquido − custo de produção (* = estimado pelo custo atual).</p>
                     </div>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                         <select id="filtroRankingPeriodo" onchange="renderizarRankingVendas()" style="padding:7px 10px; font-size:13px;">
@@ -905,6 +961,10 @@ body { overflow-x: hidden; }
                             <option value="90">Últimos 90 dias</option>
                         </select>
                         <input type="date" id="filtroRankingDia" onchange="renderizarRankingVendas()" title="Escolher um dia específico" style="padding:7px 10px; font-size:13px;">
+                        <select id="ordemRanking" onchange="renderizarRankingVendas()" style="padding:7px 10px; font-size:13px;">
+                            <option value="qtd">Mais vendidos</option>
+                            <option value="lucro">Mais lucrativos</option>
+                        </select>
                         <button class="btn-backup" onclick="limparFiltroRanking()" style="padding:7px 10px; font-size:12px;">Limpar</button>
                     </div>
                 </div>
@@ -912,7 +972,7 @@ body { overflow-x: hidden; }
                 <div class="table-responsive">
                     <table class="batch-table">
                         <thead>
-                            <tr><th>#</th><th>Produto</th><th>SKU</th><th>Unidades Vendidas</th><th>Faturamento Líquido</th><th>Estoque Atual</th><th>Recomendação</th></tr>
+                            <tr><th>#</th><th>Produto</th><th>SKU</th><th>Unidades Vendidas</th><th>Faturamento Líquido</th><th>Lucro</th><th>Estoque Atual</th><th>Recomendação</th></tr>
                         </thead>
                         <tbody id="tabelaRankingVendas"></tbody>
                     </table>
@@ -1164,6 +1224,9 @@ body { overflow-x: hidden; }
         };
         
         window.impressoras = [];
+        window.filamentos = [];
+        window.idRoloEditando = null;
+        window.consumoFilaId = null;
         window.orcamentosSalvos = [];
         window.fluxoCaixa = [];
         window.estoqueSalvo = [];
@@ -1294,6 +1357,11 @@ body { overflow-x: hidden; }
             db.ref('filaCliente').on('value', snap => {
                 const campo = document.getElementById('nomeClienteFila');
                 if (document.activeElement !== campo) campo.value = snap.val() || '';
+            });
+
+            db.ref('filamentos').on('value', snap => {
+                window.filamentos = Object.values(snap.val() || {}).sort((a, b) => `${a.material} ${a.cor}`.localeCompare(`${b.material} ${b.cor}`, 'pt-BR'));
+                renderizarFilamentos();
             });
 
             db.ref('configuracoes/taxas').on('value', snap => aplicarTaxas(snap.val()));
@@ -1528,15 +1596,18 @@ body { overflow-x: hidden; }
             const cor = document.getElementById('estCor').value.trim() || "Padrão";
             const preco = parseFloat(document.getElementById('estPreco').value);
             const qtd = parseInt(document.getElementById('estQtd').value);
+            const custoTxt = document.getElementById('estCusto').value;
+            const custo = custoTxt === '' ? null : parseFloat(custoTxt);
 
             if (!nome) { alert("Insira o nome base do produto."); return; }
             if (isNaN(preco) || preco < 0) { alert("Insira um preço de venda válido."); return; }
             if (isNaN(qtd) || qtd < 0) { alert("Insira uma quantidade inicial válida."); return; }
+            if (custo !== null && (isNaN(custo) || custo < 0)) { alert("Insira um custo de produção válido ou deixe em branco."); return; }
 
             if (window.skuEditando) {
                 const sku = window.skuEditando;
                 if (!window.estoqueSalvo.some(i => i.sku === sku)) { alert('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
-                gravarComTrava('btnSalvarVariante', { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd }, () => {
+                gravarComTrava('btnSalvarVariante', { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd, [`estoque/${sku}/custo`]: custo }, () => {
                     cancelarEdicaoVariante();
                     alert(`Produto SKU ${sku} atualizado!`);
                 });
@@ -1552,11 +1623,13 @@ body { overflow-x: hidden; }
                 preco: preco,
                 stock: qtd
             };
+            if (custo !== null) novaVariante.custo = custo;
 
             gravarComTrava('btnSalvarVariante', { ['estoque/' + sku]: novaVariante }, () => {
                 document.getElementById('estNome').value = '';
                 document.getElementById('estCor').value = '';
                 document.getElementById('estPreco').value = '';
+                document.getElementById('estCusto').value = '';
                 document.getElementById('estQtd').value = '1';
                 alert(`Variante cadastrada com sucesso! SKU gerado: ${sku}`);
             });
@@ -1571,6 +1644,7 @@ body { overflow-x: hidden; }
             document.getElementById('estNome').value = item.nome;
             document.getElementById('estCor').value = item.cor;
             document.getElementById('estPreco').value = item.preco;
+            document.getElementById('estCusto').value = typeof item.custo === 'number' ? item.custo : '';
             document.getElementById('estQtd').value = Number(item.stock) || 0;
             document.getElementById('tituloVariante').textContent = `✏️ Editando SKU ${sku}`;
             document.getElementById('rotuloQtdVariante').textContent = 'Estoque atual (contagem)';
@@ -1581,7 +1655,7 @@ body { overflow-x: hidden; }
 
         function cancelarEdicaoVariante() {
             window.skuEditando = null;
-            ['estNome', 'estCor', 'estPreco'].forEach(id => document.getElementById(id).value = '');
+            ['estNome', 'estCor', 'estPreco', 'estCusto'].forEach(id => document.getElementById(id).value = '');
             document.getElementById('estQtd').value = '1';
             document.getElementById('estMaterial').value = 'PLA';
             document.getElementById('tituloVariante').textContent = '📦 Cadastrar Variante / Produto';
@@ -1628,7 +1702,7 @@ body { overflow-x: hidden; }
                         <td><code style="color:var(--accent); font-weight:bold; font-size:15px;">${i.sku}</code></td>
                         <td><strong>${esc(i.nome)}</strong></td>
                         <td>${esc(i.material)} - ${esc(i.cor)}</td>
-                        <td>${formatarMoeda(i.preco)}</td>
+                        <td>${formatarMoeda(i.preco)}${typeof i.custo === 'number' ? `<div style="font-size:11px; color:var(--text-muted);">Custo ${formatarMoeda(i.custo)}${i.preco > 0 ? ` · Margem ${Math.round((i.preco - i.custo) / i.preco * 100)}%` : ''}</div>` : ''}</td>
                         <td><span style="font-size:16px; font-weight:bold; color:${i.stock > 0 ? 'var(--success)' : 'var(--danger)'};">${i.stock} un.</span></td>
                         <td style="text-align:center;">
                             <button onclick="ajustarEstoque('${i.sku}', 1)" style="background:var(--success); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
@@ -1640,6 +1714,138 @@ body { overflow-x: hidden; }
                 `;
             });
             tb.innerHTML = html;
+        }
+
+        // --- FILAMENTOS (ROLOS) ---
+        function nomeRolo(f) { return `${f.material} ${f.cor}`; }
+
+        function renderizarFilamentos() {
+            const baixos = window.filamentos.filter(f => f.restante <= f.minimo);
+            const alerta = document.getElementById('alertaFilamento');
+            alerta.style.display = baixos.length ? 'block' : 'none';
+            alerta.innerHTML = baixos.length ? `⚠️ <strong>Repor:</strong> ${baixos.map(f => `${esc(nomeRolo(f))} (${Math.round(f.restante)} g)`).join(', ')}` : '';
+            document.getElementById('badge-filamento').style.display = baixos.length ? 'inline' : 'none';
+
+            const tb = document.getElementById('tabelaFilamentos');
+            if (!window.filamentos.length) { tb.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#777; padding:20px;">Nenhum rolo cadastrado.</td></tr>'; return; }
+            tb.innerHTML = window.filamentos.map(f => {
+                const pct = Math.max(0, Math.min(100, f.restante / f.pesoTotal * 100));
+                const cor = f.restante <= f.minimo ? 'var(--danger)' : (pct < 40 ? 'var(--warning)' : 'var(--success)');
+                return `<tr>
+                    <td><strong>${esc(nomeRolo(f))}</strong></td>
+                    <td><strong style="color:${cor};">${Math.round(f.restante)} g</strong> <span style="font-size:11px; color:var(--text-muted);">de ${f.pesoTotal} g</span><div class="barra-rolo"><div style="width:${pct}%; background:${cor};"></div></div></td>
+                    <td>${typeof f.precoKg === 'number' ? formatarMoeda(f.precoKg) : '-'}</td>
+                    <td style="text-align:center; white-space:nowrap;">
+                        <button class="btn-doc" onclick="abrirConsumo(null, ${f.id})" title="Registrar uso" aria-label="Registrar uso">➖</button>
+                        <button class="btn-editar" onclick="editarRolo(${f.id})" style="padding:5px 8px;" aria-label="Editar rolo">✏️</button>
+                        <button class="btn-remove-fila" onclick="excluirRolo(${f.id})" aria-label="Excluir rolo">🗑️</button>
+                    </td></tr>`;
+            }).join('');
+        }
+
+        function salvarRolo() {
+            const material = document.getElementById('rolMaterial').value;
+            const cor = document.getElementById('rolCor').value.trim() || 'Padrão';
+            const pesoTotal = parseFloat(document.getElementById('rolPeso').value);
+            const minimo = parseFloat(document.getElementById('rolMinimo').value) || 0;
+            const precoTxt = document.getElementById('rolPreco').value;
+            const preco = precoTxt === '' ? null : parseFloat(precoTxt);
+            if (isNaN(pesoTotal) || pesoTotal <= 0) { alert('Informe o peso do rolo em gramas.'); return; }
+            if (preco !== null && (isNaN(preco) || preco < 0)) { alert('Preço inválido.'); return; }
+            const precoKg = preco !== null ? preco / pesoTotal * 1000 : null;
+
+            if (window.idRoloEditando) {
+                const id = window.idRoloEditando;
+                const restante = parseFloat(document.getElementById('rolRestante').value);
+                if (isNaN(restante) || restante < 0) { alert('Informe quanto resta no rolo.'); return; }
+                const p = `filamentos/${id}/`;
+                gravarComTrava('btnSalvarRolo', { [p + 'material']: material, [p + 'cor']: cor, [p + 'pesoTotal']: pesoTotal, [p + 'restante']: restante, [p + 'minimo']: minimo, [p + 'preco']: preco, [p + 'precoKg']: precoKg }, () => cancelarEdicaoRolo());
+                return;
+            }
+            const id = Date.now();
+            const rolo = { id, material, cor, pesoTotal, restante: pesoTotal, minimo };
+            if (preco !== null) { rolo.preco = preco; rolo.precoKg = precoKg; }
+            gravarComTrava('btnSalvarRolo', { ['filamentos/' + id]: rolo }, () => cancelarEdicaoRolo());
+        }
+
+        function editarRolo(id) {
+            const f = window.filamentos.find(x => x.id === id); if (!f) return;
+            window.idRoloEditando = id;
+            const sel = document.getElementById('rolMaterial');
+            if (![...sel.options].some(o => o.value === f.material)) sel.add(new Option(f.material, f.material));
+            sel.value = f.material;
+            document.getElementById('rolCor').value = f.cor;
+            document.getElementById('rolPeso').value = f.pesoTotal;
+            document.getElementById('rolRestante').value = Math.round(f.restante);
+            document.getElementById('rolPreco').value = typeof f.preco === 'number' ? f.preco : '';
+            document.getElementById('rolMinimo').value = f.minimo;
+            document.getElementById('grupoRolRestante').style.display = 'block';
+            document.getElementById('tituloRolo').textContent = `✏️ Editando rolo ${nomeRolo(f)}`;
+            document.getElementById('btnSalvarRolo').innerHTML = '🔄 Atualizar rolo';
+            document.getElementById('btnCancelarRolo').style.display = 'block';
+            document.getElementById('cardFilamentos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function cancelarEdicaoRolo() {
+            window.idRoloEditando = null;
+            document.getElementById('rolMaterial').value = 'PLA';
+            document.getElementById('rolCor').value = '';
+            document.getElementById('rolPeso').value = '1000';
+            document.getElementById('rolPreco').value = '';
+            document.getElementById('rolMinimo').value = '150';
+            document.getElementById('grupoRolRestante').style.display = 'none';
+            document.getElementById('tituloRolo').textContent = '🧵 Filamentos (rolos)';
+            document.getElementById('btnSalvarRolo').innerHTML = '➕ Adicionar rolo';
+            document.getElementById('btnCancelarRolo').style.display = 'none';
+        }
+
+        function excluirRolo(id) {
+            const f = window.filamentos.find(x => x.id === id); if (!f) return;
+            if (!confirm(`Excluir o rolo ${nomeRolo(f)}?`)) return;
+            if (window.idRoloEditando === id) cancelarEdicaoRolo();
+            db.ref('filamentos/' + id).remove().catch(err => alert('Erro ao excluir: ' + err.message));
+        }
+
+        // Abre a janela de uso. Vindo da Fila, sugere o peso das peças; vindo do rolo, já o deixa escolhido.
+        function abrirConsumo(filaId, roloId) {
+            if (!window.filamentos.length) { alert('Cadastre seus rolos na aba Estoque, em "Filamentos", para controlar o consumo.'); return; }
+            const item = filaId ? window.filaItens.find(i => i.filaId === filaId) : null;
+            if (filaId && !item) return;
+            window.consumoFilaId = filaId || null;
+            const sel = document.getElementById('consumoRolo');
+            sel.innerHTML = window.filamentos.map(f => `<option value="${f.id}">${esc(nomeRolo(f))} — ${Math.round(f.restante)} g</option>`).join('');
+            if (roloId) sel.value = roloId;
+            document.getElementById('consumoGramas').value = item && item.pesoUnit ? Math.round(item.pesoUnit * item.qtd) : '';
+            document.getElementById('consumoInfo').textContent = item
+                ? `${item.qtd}x ${item.nome} (${item.maquina})` + (item.pesoUnit ? ` — ${item.pesoUnit} g por peça, pelo fatiador.` : ' — informe as gramas usadas.')
+                : 'Informe quantas gramas foram usadas deste rolo.';
+            document.getElementById('consumoFilaBox').style.display = item ? 'flex' : 'none';
+            document.getElementById('consumoRemoverFila').checked = true;
+            document.getElementById('modalConsumo').style.display = 'flex';
+            document.getElementById('consumoGramas').focus();
+        }
+
+        function fecharConsumo() {
+            window.consumoFilaId = null;
+            document.getElementById('modalConsumo').style.display = 'none';
+        }
+
+        function confirmarConsumo() {
+            const f = window.filamentos.find(x => String(x.id) === document.getElementById('consumoRolo').value);
+            const gramas = parseFloat(document.getElementById('consumoGramas').value);
+            if (!f) { alert('Escolha o rolo.'); return; }
+            if (isNaN(gramas) || gramas <= 0) { alert('Informe as gramas usadas.'); return; }
+            let restante = f.restante - gramas;
+            if (restante < 0) {
+                if (!confirm(`O rolo ${nomeRolo(f)} só tinha ${Math.round(f.restante)} g. Registrar como vazio (0 g)?`)) return;
+                restante = 0;
+            }
+            const updates = { [`filamentos/${f.id}/restante`]: restante };
+            if (window.consumoFilaId && document.getElementById('consumoRemoverFila').checked) updates['fila/' + window.consumoFilaId] = null;
+            gravarComTrava('btnConfirmarConsumo', updates, () => {
+                fecharConsumo();
+                if (restante <= f.minimo) alert(`⚠️ O rolo ${nomeRolo(f)} está acabando: restam ${Math.round(restante)} g.`);
+            });
         }
 
         function atualizarDropdownVendaEstoque() {
@@ -1792,7 +1998,7 @@ body { overflow-x: hidden; }
             }
 
             window.valoresAtuais = {
-                peso: pesoUnitario.toFixed(0), tempo: `${horasUnit}h ${minutosUnit}m`, custoBase: formatarMoeda(custoBaseTotal),
+                peso: pesoUnitario.toFixed(0), tempo: `${horasUnit}h ${minutosUnit}m`, custoBase: formatarMoeda(custoBaseTotal), custoBaseRaw: custoBaseTotal,
                 valorFinal: formatarMoeda(valorFinal), valorFinalRaw: valorFinal, lucro: formatarMoeda(lucroLiquido),
                 statusVia: statusVia, tagVia: tagVia, maquinaNome: nomeMaquina, qtdLote: qtdLote,
                 raw: { peso: document.getElementById('peso').value, horas: document.getElementById('horas').value, minutos: document.getElementById('minutos').value, precoFilamento: document.getElementById('precoFilamento').value, impressora: String(impressora.valor), impressoraId: impressora.id, multiplicador: document.getElementById('multiplicador').value, taxaExtra: document.getElementById('taxaExtra').value, altoRisco: document.getElementById('altoRisco').checked, qtdLote: document.getElementById('qtdLote').value, descontoLote: document.getElementById('descontoLote').value }
@@ -1856,7 +2062,10 @@ body { overflow-x: hidden; }
                 let v = o.dados.valorFinalRaw !== undefined ? o.dados.valorFinalRaw : parseFloat(o.dados.valorFinal.replace(/[^0-9,-]+/g,"").replace(",","."));
                 v = v / lote;
                 const novo = db.ref('fila').push();
-                novo.set({ filaId: novo.key, nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q })
+                const pesoUnit = parseFloat(o.dados.raw?.peso);
+                const itemFila = { filaId: novo.key, nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q };
+                if (pesoUnit > 0) itemFila.pesoUnit = pesoUnit;
+                novo.set(itemFila)
                     .catch(err => alert('Erro ao adicionar à Fila: ' + err.message));
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
                 btn.innerHTML = "✅"; btn.style.backgroundColor = "var(--success)";
@@ -1885,7 +2094,7 @@ body { overflow-x: hidden; }
             mqs.forEach(mq => {
                 const itens = window.filaItens.filter(i => i.maquina === mq); let sub = 0;
                 let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${esc(mq)}</h3><div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
-                itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')">X</button></td></tr>`; });
+                itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td style="white-space:nowrap;"><button class="btn-doc" onclick="abrirConsumo('${i.filaId}')" title="Impresso: descontar filamento" aria-label="Marcar como impresso" style="margin-right:4px;">✅</button><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')" aria-label="Remover da fila">X</button></td></tr>`; });
                 h += `</tbody></table></div><div style="padding: 12px; text-align: right; background: #1e1e1e; font-size: 14px;">Subtotal: <strong style="color: var(--accent);">${formatarMoeda(sub)}</strong></div></div>`;
                 html += h;
             });
@@ -1932,12 +2141,15 @@ body { overflow-x: hidden; }
             const valorTotal = parseFloat(o.dados?.valorFinalRaw) || 0;
             const valorUnitario = qtdLote > 0 ? (valorTotal / qtdLote) : valorTotal;
 
+            // Orçamentos antigos só guardavam o custo como texto ("R$ 1.234,56").
+            const custoLote = typeof o.dados?.custoBaseRaw === 'number' ? o.dados.custoBaseRaw : parseFloat(String(o.dados?.custoBase || '').replace(/[^\d,]/g, '').replace(',', '.'));
             cancelarEdicaoVariante();
+            if (custoLote > 0) document.getElementById('estCusto').value = (custoLote / qtdLote).toFixed(2);
             document.getElementById('estNome').value = o.nome || '';
             document.getElementById('estPreco').value = valorUnitario > 0 ? valorUnitario.toFixed(2) : '';
             abrirAba('tab-estoque');
             document.getElementById('estNome').focus();
-            alert('Produto enviado para o cadastro de estoque. Confira material, cor e quantidade e clique em Adicionar ao Estoque.');
+            alert('Produto enviado para o cadastro de estoque. Confira material, cor, custo e quantidade e clique em Adicionar ao Estoque.');
         }
 
         // --- RANKING DE VENDAS E RECOMENDAÇÃO DE PRODUÇÃO ---
@@ -1970,24 +2182,33 @@ body { overflow-x: hidden; }
                 }
                 const sku = String(t.skuVenda);
                 const qtd = Math.max(1, parseInt(t.qtdVendida) || 1);
-                if (!vendas[sku]) vendas[sku] = { sku, qtd: 0, receita: 0 };
+                if (!vendas[sku]) vendas[sku] = { sku, qtd: 0, receita: 0, custo: 0, semCusto: 0, estimado: false };
                 vendas[sku].qtd += qtd;
                 vendas[sku].receita += Number(t.valor) || 0;
+                // Usa o custo guardado na venda; vendas antigas usam o custo atual do produto (estimado).
+                const custoAtual = window.estoqueSalvo.find(i => String(i.sku) === sku)?.custo;
+                if (typeof t.custoTotal === 'number') vendas[sku].custo += t.custoTotal;
+                else if (typeof custoAtual === 'number') { vendas[sku].custo += custoAtual * qtd; vendas[sku].estimado = true; }
+                else vendas[sku].semCusto += qtd;
             });
 
             const ranking = Object.values(vendas).map(v => {
                 const estoque = (window.estoqueSalvo || []).find(i => String(i.sku) === String(v.sku));
-                return { ...v, nome: estoque?.nome || `SKU ${v.sku}`, stock: Number(estoque?.stock) || 0 };
+                // Sem custo em nenhuma venda, o lucro fica em branco em vez de parecer 100%.
+                const lucro = v.semCusto === v.qtd ? null : v.receita - v.custo;
+                return { ...v, lucro, nome: estoque?.nome || `SKU ${v.sku}`, stock: Number(estoque?.stock) || 0 };
             }).sort((a,b) => b.qtd - a.qtd || b.receita - a.receita);
+            if (document.getElementById('ordemRanking')?.value === 'lucro') ranking.sort((a, b) => (b.lucro ?? -Infinity) - (a.lucro ?? -Infinity));
 
             tb.innerHTML = '';
             if (!ranking.length) {
-                tb.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#999; padding:20px;">Ainda não há vendas vinculadas a SKU no período selecionado.</td></tr>';
+                tb.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#999; padding:20px;">Ainda não há vendas vinculadas a SKU no período selecionado.</td></tr>';
                 rec.innerHTML = '💡 <strong>Recomendação:</strong> lance as vendas pelo SKU no Caixa para o sistema identificar automaticamente quais produtos têm maior saída.';
                 return;
             }
 
-            const lider = ranking[0];
+            const lider = [...ranking].sort((a, b) => b.qtd - a.qtd || b.receita - a.receita)[0];
+            const comLucro = ranking.filter(v => v.lucro !== null).sort((a, b) => b.lucro - a.lucro);
             const diasParaRecomendacao = diaSelecionado ? 1 : (periodo === 'todos' ? 30 : Number(periodo));
             const inicioRec = new Date(agora.getTime() - diasParaRecomendacao * 86400000);
             const vendasRec = {};
@@ -2011,13 +2232,14 @@ body { overflow-x: hidden; }
             ranking.forEach((v, idx) => {
                 const infoRec = recomendados.find(r => r.sku === v.sku);
                 const recomendacao = infoRec ? `<span style="color:var(--warning); font-weight:bold;">Produzir +${infoRec.produzir}</span>` : '<span style="color:var(--success); font-weight:bold;">Estoque OK</span>';
-                html += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${esc(v.nome)}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
+                html += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${esc(v.nome)}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td style="font-weight:bold; color:${(v.lucro ?? 0) >= 0 ? 'var(--success)' : 'var(--danger)'};" title="${v.semCusto ? v.semCusto + ' un. sem custo cadastrado' : (v.estimado ? 'Parte estimada pelo custo atual' : '')}">${v.lucro === null ? '<span style="color:#777; font-weight:normal;">sem custo</span>' : formatarMoeda(v.lucro) + (v.estimado || v.semCusto ? '*' : '')}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
             });
             tb.innerHTML = html;
 
             const filtroTexto = diaSelecionado ? `no dia ${diaSelecionado.split('-').reverse().join('/')}` : (periodo === 'todos' ? 'em todo o histórico' : `nos últimos ${periodo} dias`);
             const nomes = recomendados.map(x => `${esc(x.nome)} (+${x.produzir} para reposição)`).join(', ');
-            rec.innerHTML = `📈 <strong>Recomendação de produção:</strong> ${filtroTexto}, <strong>${esc(lider.nome)}</strong> lidera com <strong>${lider.qtd} unidade(s) vendida(s)</strong>. ${nomes ? `Pelo ritmo de vendas dos últimos ${diasParaRecomendacao} dia(s), priorize: <strong>${nomes}</strong>. O cálculo busca manter aproximadamente 2 semanas de cobertura de estoque.` : `Não há produtos abaixo do nível de reposição calculado para o ritmo recente de vendas.`}`;
+            const textoLucro = comLucro.length ? ` 💰 Mais lucrativo: <strong>${esc(comLucro[0].nome)}</strong> (${formatarMoeda(comLucro[0].lucro)}).` : ' 💰 Cadastre o custo de produção dos produtos para ver o lucro.';
+            rec.innerHTML = `📈 <strong>Recomendação de produção:</strong> ${filtroTexto}, <strong>${esc(lider.nome)}</strong> lidera com <strong>${lider.qtd} unidade(s) vendida(s)</strong>. ${nomes ? `Pelo ritmo de vendas dos últimos ${diasParaRecomendacao} dia(s), priorize: <strong>${nomes}</strong>. O cálculo busca manter aproximadamente 2 semanas de cobertura de estoque.` : `Não há produtos abaixo do nível de reposição calculado para o ritmo recente de vendas.`}${textoLucro}`;
         }
 
         // --- FLUXO DE CAIXA E FILTROS (TIPO + MÊS) ---
@@ -2197,6 +2419,12 @@ body { overflow-x: hidden; }
                 qtdVendida: skuVenda ? qtdVendida : 0
             };
             const anexo = window.anexoCaixaBase64 || window.transacaoCaixaOriginal?.anexo;
+            // Guarda o custo de produção do momento da venda, para o lucro não mudar se o custo mudar depois.
+            if (transacao.skuVenda) {
+                const orig = window.transacaoCaixaOriginal;
+                const custoUnit = (orig?.skuVenda === transacao.skuVenda && typeof orig.custoUnit === 'number') ? orig.custoUnit : window.estoqueSalvo.find(i => i.sku === transacao.skuVenda)?.custo;
+                if (typeof custoUnit === 'number') { transacao.custoUnit = custoUnit; transacao.custoTotal = custoUnit * transacao.qtdVendida; }
+            }
             if (anexo) transacao.anexoEm = Date.now();
             else if (window.transacaoCaixaOriginal?.anexoEm) transacao.anexoEm = window.transacaoCaixaOriginal.anexoEm;
 
@@ -2507,7 +2735,7 @@ body { overflow-x: hidden; }
             try {
                 const imagens = (await db.ref('imagens').once('value')).val() || {};
                 const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
-                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, taxas, imagens };
+                const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, taxas, imagens };
                 const url = URL.createObjectURL(new Blob([JSON.stringify(completo)], { type: "application/json" }));
                 const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -2529,7 +2757,7 @@ body { overflow-x: hidden; }
                     // As fotos vão primeiro, para nenhum registro apontar para foto que ainda não chegou.
                     ['orcamentos', 'caixa'].forEach(no => Object.entries(obj.imagens?.[no] || {}).forEach(([id, foto]) => gravacoes.push([`imagens/${no}/${id}`, foto])));
                     juntar('orcamentos', obj.orcamentos, 'id'); juntar('caixa', obj.caixa, 'id'); juntar('impressoras', obj.impressoras, 'id');
-                    juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId');
+                    juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id');
                     if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
                     if (!gravacoes.length) throw new Error('vazio');
                 } catch (_) { alert('Arquivo inválido. Nada foi alterado.'); return; }
@@ -2542,6 +2770,12 @@ body { overflow-x: hidden; }
                 } catch (err) { alert('A restauração falhou em parte: ' + err.message + '\n\nVocê pode restaurar o mesmo arquivo de novo.'); }
             };
             r.readAsText(arq); evento.target.value = '';
+        }
+    </script>
+    <script>
+        // Guarda o sistema no aparelho para abrir rápido e funcionar como app.
+        if ('serviceWorker' in navigator && window.isSecureContext) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
         }
     </script>
 </body>
