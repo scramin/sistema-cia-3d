@@ -1119,6 +1119,8 @@ body { overflow-x: hidden; }
         window.caixaMesInicializado = false;
         window.idCaixaEditando = null;
         window.transacaoCaixaOriginal = null;
+        window.salvandoCaixa = false; // Trava contra clique duplo no Caixa
+        window.nuvemConectada = false;
 
         // Taxas padrão Mercado Pago Point (faixa de faturamento até R$ 3 mil/mês).
         // Se sua faixa mudar, altere somente estes percentuais.
@@ -1139,7 +1141,8 @@ body { overflow-x: hidden; }
         connectedRef.on("value", (snap) => {
             const led = document.getElementById("ledStatus");
             const txt = document.getElementById("textoStatus");
-            if (snap.val() === true) {
+            window.nuvemConectada = snap.val() === true;
+            if (window.nuvemConectada) {
                 led.className = "led-online";
                 txt.innerText = "Nuvem Sincronizada";
             } else {
@@ -1216,6 +1219,7 @@ body { overflow-x: hidden; }
                 const data = snap.val();
                 window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
                 renderizarCaixa();
+                renderizarRankingVendas();
             });
 
             db.ref('estoque').on('value', snap => {
@@ -1240,7 +1244,7 @@ body { overflow-x: hidden; }
 
         function abrirAba(abaId) {
             document.querySelectorAll('.tab-content').forEach(aba => aba.style.display = 'none');
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-nav .tab-btn').forEach(btn => btn.classList.remove('active'));
             if (abaId === 'tab-orcamento') { document.getElementById(abaId).style.display = 'grid'; } 
             else { document.getElementById(abaId).style.display = 'block'; }
             document.getElementById('btn-' + abaId).classList.add('active');
@@ -1326,8 +1330,9 @@ body { overflow-x: hidden; }
                 return;
             }
 
+            let html = '';
             lista.forEach(i => {
-                tb.innerHTML += `
+                html += `
                     <tr>
                         <td><code style="color:var(--accent); font-weight:bold; font-size:15px;">${i.sku}</code></td>
                         <td><strong>${i.nome}</strong></td>
@@ -1342,6 +1347,7 @@ body { overflow-x: hidden; }
                     </tr>
                 `;
             });
+            tb.innerHTML = html;
         }
 
         function atualizarDropdownVendaEstoque() {
@@ -1400,8 +1406,9 @@ body { overflow-x: hidden; }
         function carregarImpressoras() {
             const select = document.getElementById('impressora'); 
             const valorAtual = select.value;
-            select.innerHTML = '';
-            window.impressoras.forEach(imp => { select.innerHTML += `<option value="${imp.valor}" data-nome="${imp.nome}">${imp.nome} (R$ ${imp.valor.toFixed(2).replace('.',',')}/h)</option>`; });
+            let html = '';
+            window.impressoras.forEach(imp => { html += `<option value="${imp.valor}" data-nome="${imp.nome}">${imp.nome} (R$ ${imp.valor.toFixed(2).replace('.',',')}/h)</option>`; });
+            select.innerHTML = html;
             if(valorAtual && [...select.options].some(o => o.value === valorAtual)) { select.value = valorAtual; }
         }
 
@@ -1539,16 +1546,21 @@ body { overflow-x: hidden; }
             if (confirm("Apagar orçamento da nuvem?")) { db.ref('orcamentos/' + id).remove(); }
         }
 
+        function obterQtdLote(o) { return Math.max(1, parseInt(o.dados?.qtdLote) || 1); }
+
+        // A quantidade da Fila é sempre em PEÇAS; o valor salvo no orçamento é do lote inteiro.
         function adicionarAFila(orcId) {
             let o = window.orcamentosSalvos.find(x => x.id === orcId);
             if (o) {
-                let q = parseInt(document.getElementById(`qtd-${o.id}`).value) || 1;
+                const lote = obterQtdLote(o);
+                let q = Math.max(1, parseInt(document.getElementById(`qtd-${o.id}`).value) || lote);
                 let v = o.dados.valorFinalRaw !== undefined ? o.dados.valorFinalRaw : parseFloat(o.dados.valorFinal.replace(/[^0-9,-]+/g,"").replace(",","."));
+                v = v / lote;
                 window.filaItens.push({ filaId: Date.now() + Math.random(), nome: o.nome, maquina: o.dados.maquinaNome || 'Padrão', qtd: q, valorUnit: v, subtotal: v * q });
                 renderizarFila();
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
                 btn.innerHTML = "✅"; btn.style.backgroundColor = "var(--success)";
-                setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--info)"; document.getElementById(`qtd-${o.id}`).value = 1; }, 1000);
+                setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--info)"; const campo = document.getElementById(`qtd-${o.id}`); if (campo) campo.value = lote; }, 1000);
             }
         }
 
@@ -1559,13 +1571,15 @@ body { overflow-x: hidden; }
             if (window.filaItens.length === 0) { c.innerHTML = '<div class="empty-state">A fila está vazia.</div>'; document.getElementById('textoTotalFila').innerHTML = `Total Geral: <span>R$ 0,00</span>`; return; }
 
             const mqs = [...new Set(window.filaItens.map(i => i.maquina))]; let total = 0;
+            let html = '';
             mqs.forEach(mq => {
                 const itens = window.filaItens.filter(i => i.maquina === mq); let sub = 0;
                 let h = `<div style="background: #2a2a2a; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden;"><h3 style="background: var(--accent); color: white; margin: 0; padding: 10px 12px; font-size: 15px;">🖨️ Máquina: ${mq}</h3><div class="table-responsive"><table class="batch-table"><thead><tr><th>Qtd</th><th>Peça</th><th>V. Unit.</th><th>Subtotal</th><th>Ação</th></tr></thead><tbody>`;
                 itens.forEach(i => { sub += i.subtotal; total += i.subtotal; h += `<tr><td>${i.qtd}x</td><td>${i.nome}</td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td><button class="btn-remove-fila" onclick="removerDaFila(${i.filaId})">X</button></td></tr>`; });
                 h += `</tbody></table></div><div style="padding: 12px; text-align: right; background: #1e1e1e; font-size: 14px;">Subtotal: <strong style="color: var(--accent);">${formatarMoeda(sub)}</strong></div></div>`;
-                c.innerHTML += h;
+                html += h;
             });
+            c.innerHTML = html;
             document.getElementById('textoTotalFila').innerHTML = `Total Geral: <span>${formatarMoeda(total)}</span>`;
         }
         
@@ -1573,8 +1587,9 @@ body { overflow-x: hidden; }
             if(window.filaItens.length === 0) { alert("Fila vazia."); return; }
             document.getElementById('invData').innerText = new Date().toLocaleDateString('pt-BR');
             document.getElementById('invCliente').innerText = `Cliente: ${document.getElementById('nomeClienteFila').value || 'Não informado'}`;
-            const tb = document.getElementById('invTabela'); tb.innerHTML = ''; let t = 0;
-            window.filaItens.forEach(i => { t += i.subtotal; tb.innerHTML += `<tr><td>${i.qtd}</td><td>${i.nome}</td><td>${formatarMoeda(i.valorUnit)}</td><td>${formatarMoeda(i.subtotal)}</td></tr>`; });
+            const tb = document.getElementById('invTabela'); let t = 0, html = '';
+            window.filaItens.forEach(i => { t += i.subtotal; html += `<tr><td>${i.qtd}</td><td>${i.nome}</td><td>${formatarMoeda(i.valorUnit)}</td><td>${formatarMoeda(i.subtotal)}</td></tr>`; });
+            tb.innerHTML = html;
             document.getElementById('invTotal').innerText = formatarMoeda(t);
             window.print();
         }
@@ -1587,19 +1602,21 @@ body { overflow-x: hidden; }
             g.innerHTML = '';
             if (orcs.length === 0) { g.innerHTML = '<div class="empty-state">Nenhum projeto encontrado.</div>'; return; }
 
+            let html = '';
             orcs.forEach(o => {
                 const img = o.imagem ? `<img src="${o.imagem}" class="saved-card-img">` : `<div class="saved-card-img">Sem Foto</div>`;
                 const mq = o.dados.maquinaNome ? `<div class="saved-detail"><span style="color: var(--text-muted)">Máquina:</span><span>${o.dados.maquinaNome}</span></div>` : "";
                 const lblLote = o.dados.qtdLote > 1 ? `<span style="font-size:11px; color:var(--text-muted); font-weight:normal;"> (Lote c/ ${o.dados.qtdLote})</span>` : "";
                 
-                g.innerHTML += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${o.nome} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" id="qtd-${o.id}" value="1" min="1" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
+                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${o.nome} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
             });
+            g.innerHTML = html;
         }
 
         function exportarOrcamentoParaEstoque(id) {
             const o = window.orcamentosSalvos.find(x => x.id === id);
             if (!o) return;
-            const qtdLote = Math.max(1, parseInt(o.dados?.qtdLote) || 1);
+            const qtdLote = obterQtdLote(o);
             const valorTotal = parseFloat(o.dados?.valorFinalRaw) || 0;
             const valorUnitario = qtdLote > 0 ? (valorTotal / qtdLote) : valorTotal;
 
@@ -1618,14 +1635,6 @@ body { overflow-x: hidden; }
             if (dia) dia.value = '';
             if (periodo) periodo.value = 'todos';
             renderizarRankingVendas();
-        }
-
-        function obterDataLocalISO(d) {
-            const dt = d instanceof Date ? d : new Date(d);
-            const ano = dt.getFullYear();
-            const mes = String(dt.getMonth() + 1).padStart(2, '0');
-            const dia = String(dt.getDate()).padStart(2, '0');
-            return `${ano}-${mes}-${dia}`;
         }
 
         function renderizarRankingVendas() {
@@ -1686,11 +1695,13 @@ body { overflow-x: hidden; }
                 return { ...v, produzir, estoqueAlvo, vendasNoPeriodoRec };
             }).filter(v => v.produzir > 0).sort((a,b) => b.vendasNoPeriodoRec - a.vendasNoPeriodoRec).slice(0, 3);
 
+            let html = '';
             ranking.forEach((v, idx) => {
                 const infoRec = recomendados.find(r => r.sku === v.sku);
                 const recomendacao = infoRec ? `<span style="color:var(--warning); font-weight:bold;">Produzir +${infoRec.produzir}</span>` : '<span style="color:var(--success); font-weight:bold;">Estoque OK</span>';
-                tb.innerHTML += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${v.nome}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
+                html += `<tr><td style="font-weight:bold; color:var(--accent);">${idx + 1}º</td><td>${v.nome}</td><td>${v.sku}</td><td style="font-weight:bold;">${v.qtd} un.</td><td>${formatarMoeda(v.receita)}</td><td>${v.stock} un.</td><td>${recomendacao}</td></tr>`;
             });
+            tb.innerHTML = html;
 
             const filtroTexto = diaSelecionado ? `no dia ${diaSelecionado.split('-').reverse().join('/')}` : (periodo === 'todos' ? 'em todo o histórico' : `nos últimos ${periodo} dias`);
             const nomes = recomendados.map(x => `${x.nome} (+${x.produzir} para reposição)`).join(', ');
@@ -1842,6 +1853,7 @@ body { overflow-x: hidden; }
         }
 
         function adicionarCaixa() {
+            if (window.salvandoCaixa) return;
             const data = document.getElementById('caixaData').value;
             const tipo = document.getElementById('caixaTipo').value;
             let categoria = document.getElementById('caixaCategoria').value;
@@ -1884,15 +1896,43 @@ body { overflow-x: hidden; }
             }
             updates[`caixa/${id}`] = transacao;
 
-            db.ref().update(updates).then(() => {
-                const editando = !!window.idCaixaEditando;
+            const editando = !!window.idCaixaEditando;
+            const envio = db.ref().update(updates);
+
+            // Sem internet o Firebase guarda o envio e só confirma ao reconectar.
+            // Limpa o formulário já, para não travar a tela nem permitir repetir a venda.
+            if (!window.nuvemConectada) {
+                envio.catch(err => alert(`Erro ao salvar o lançamento "${desc}": ` + err.message));
+                cancelarEdicaoCaixa();
+                alert('Você está sem internet. O lançamento será enviado quando a conexão voltar: NÃO feche nem recarregue esta página até aparecer "Nuvem Sincronizada".');
+                return;
+            }
+
+            const botao = document.getElementById('btnSalvarCaixa');
+            const textoBotao = botao.innerHTML;
+            window.salvandoCaixa = true;
+            botao.disabled = true;
+            botao.innerHTML = '⏳ Salvando...';
+            const liberar = () => { window.salvandoCaixa = false; botao.disabled = false; botao.innerHTML = textoBotao; };
+
+            envio.then(() => {
+                liberar();
                 cancelarEdicaoCaixa();
                 alert(editando ? 'Lançamento atualizado com sucesso!' : 'Lançamento salvo, taxa aplicada e estoque atualizado com sucesso!');
-            }).catch(err => alert('Erro ao salvar lançamento: ' + err.message));
+            }).catch(err => { liberar(); alert('Erro ao salvar lançamento: ' + err.message); });
         }
 
         function removerCaixa(id) {
-            if (confirm('Apagar este lançamento?')) { db.ref('caixa/' + id).remove(); }
+            const t = window.fluxoCaixa.find(x => x.id == id);
+            if (!t) return;
+            // Se era venda com SKU, devolve as unidades ao estoque na mesma gravação.
+            const updates = calcularAtualizacoesEstoqueCaixa(t, '', 0);
+            const devolve = Object.keys(updates).length > 0;
+            const aviso = devolve ? `\n\n${t.qtdVendida} un. do SKU ${t.skuVenda} voltarão ao estoque.` : '';
+            if (!confirm('Apagar este lançamento?' + aviso)) return;
+            updates[`caixa/${id}`] = null;
+            if (window.idCaixaEditando == id) cancelarEdicaoCaixa();
+            db.ref().update(updates).catch(err => alert('Erro ao apagar lançamento: ' + err.message));
         }
 
         function limparFiltroDiaCaixa() {
@@ -1958,6 +1998,7 @@ body { overflow-x: hidden; }
             if (itensExibicao.length === 0) {
                 tb.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#777; padding:20px;">Nenhum lançamento encontrado para os filtros selecionados.</td></tr>';
             } else {
+                let html = '';
                 itensExibicao.forEach(t => {
                     const corTipo = t.tipo === 'entrada' ? 'bg-entrada' : 'bg-saida';
                     const txtTipo = t.tipo === 'entrada' ? 'Entrada' : 'Saída';
@@ -1966,8 +2007,9 @@ body { overflow-x: hidden; }
                     const pagamentoLabel = t.formaPagamentoLabel || (t.formaPagamento && TAXAS_MERCADO_PAGO[t.formaPagamento]?.label) || '-';
                     const taxaExibicao = (Number(t.taxaValor) || 0) > 0 ? `${formatarMoeda(Number(t.taxaValor))} (${Number(t.taxaPercentual || 0).toFixed(2).replace('.', ',')}%)` : '-';
                     const valorBrutoInfo = (Number(t.valorBruto) || 0) > 0 && Number(t.valorBruto) !== Number(t.valor) ? `<div style="font-size:10px; color:var(--text-muted); font-weight:normal;">Bruto: ${formatarMoeda(Number(t.valorBruto))}</div>` : '';
-                    tb.innerHTML += `<tr><td>${dataFormatada}</td><td><span class="badge-tipo ${corTipo}">${txtTipo}</span></td><td>${t.categoria}</td><td>${t.descricao}</td><td>${pagamentoLabel}</td><td>${taxaExibicao}</td><td style="font-weight:bold; color: var(--${t.tipo === 'entrada' ? 'success' : 'danger'})">${formatarMoeda(Number(t.valor) || 0)}${valorBrutoInfo}</td><td style="text-align:center;">${btnAnexo}</td><td><div style="display:flex; gap:5px;"><button class="btn-editar" onclick="editarCaixa(${t.id})" style="padding:5px 8px;">✏️</button><button class="btn-remove-fila" onclick="removerCaixa(${t.id})">X</button></div></td></tr>`;
+                    html += `<tr><td>${dataFormatada}</td><td><span class="badge-tipo ${corTipo}">${txtTipo}</span></td><td>${t.categoria}</td><td>${t.descricao}</td><td>${pagamentoLabel}</td><td>${taxaExibicao}</td><td style="font-weight:bold; color: var(--${t.tipo === 'entrada' ? 'success' : 'danger'})">${formatarMoeda(Number(t.valor) || 0)}${valorBrutoInfo}</td><td style="text-align:center;">${btnAnexo}</td><td><div style="display:flex; gap:5px;"><button class="btn-editar" onclick="editarCaixa(${t.id})" style="padding:5px 8px;">✏️</button><button class="btn-remove-fila" onclick="removerCaixa(${t.id})">X</button></div></td></tr>`;
                 });
+                tb.innerHTML = html;
             }
 
             // Indicadores principais acompanham o mês/dia/período selecionado.
@@ -2009,6 +2051,12 @@ body { overflow-x: hidden; }
             window.graficoChartJS = new Chart(ctx, { type: 'bar', data: { labels: labels.length > 0 ? labels : ['Sem Dados'], datasets: [ { label: 'Entradas', data: dataIn.length > 0 ? dataIn : [0], backgroundColor: '#00cc66', borderRadius: 4 }, { label: 'Saídas', data: dataOut.length > 0 ? dataOut : [0], backgroundColor: '#ff4444', borderRadius: 4 } ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#ffffff', boxWidth: 12 } } }, scales: { y: { ticks: { color: '#aaaaaa' }, grid: { color: '#333' } }, x: { ticks: { color: '#aaaaaa' }, grid: { color: '#333' } } } } });
         }
 
+        // Protege textos com ; aspas ou quebra de linha para não desalinhar as colunas.
+        function campoCSV(valor) {
+            const txt = String(valor ?? '');
+            return /[;"\r\n]/.test(txt) ? `"${txt.replace(/"/g, '""')}"` : txt;
+        }
+
         function exportarCaixaExcel() {
             if (window.fluxoCaixa.length === 0) { alert("Caixa vazio."); return; }
             let csv = "ID;Data;Tipo;Categoria;Descricao;Valor_Liquido;Valor_Bruto;Forma_Pagamento;Taxa_Percentual;Taxa_Valor;SKU;Quantidade;Possui_Anexo\n";
@@ -2018,45 +2066,121 @@ body { overflow-x: hidden; }
                 const taxa = (Number(t.taxaValor) || 0).toFixed(2).replace('.', ',');
                 const taxaPerc = (Number(t.taxaPercentual) || 0).toFixed(2).replace('.', ',');
                 const temAnexo = t.anexo ? "Sim" : "Nao";
-                csv += `${t.id};${t.data};${t.tipo};${t.categoria};${t.descricao};${liquido};${bruto};${t.formaPagamento || 'sem_taxa'};${taxaPerc};${taxa};${t.skuVenda || ''};${t.qtdVendida || 0};${temAnexo}\n`;
+                // O formato ="..." impede o Excel de abreviar o ID (ex: 1,76E+12).
+                csv += `="${t.id}";${t.data};${t.tipo};${campoCSV(t.categoria)};${campoCSV(t.descricao)};${liquido};${bruto};${t.formaPagamento || 'sem_taxa'};${taxaPerc};${taxa};${t.skuVenda || ''};${t.qtdVendida || 0};${temAnexo}\n`;
             });
             const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }); const link = document.createElement("a"); const url = URL.createObjectURL(blob); link.setAttribute("href", url); link.setAttribute("download", `FluxoCaixa_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.csv`); link.click();
+        }
+
+        // Lê CSV separado por ; respeitando campos entre aspas.
+        function lerCSV(texto) {
+            const linhas = []; let linha = [], campo = '', aspas = false;
+            for (let i = 0; i < texto.length; i++) {
+                const c = texto[i];
+                if (aspas) {
+                    if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+                    else if (c === '"') aspas = false;
+                    else campo += c;
+                } else if (c === '"' && campo === '') aspas = true;
+                else if (c === ';') { linha.push(campo.trim()); campo = ''; }
+                else if (c === '\n') { linha.push(campo.trim()); linhas.push(linha); linha = []; campo = ''; }
+                else campo += c;
+            }
+            linha.push(campo.trim()); linhas.push(linha);
+            return linhas;
+        }
+
+        function numeroCSV(txt) {
+            let n = (txt || '0').replace(/R\$|\s/g, '');
+            if (n.includes(',')) n = n.replace(/\./g, '').replace(',', '.');
+            return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : NaN;
+        }
+
+        // Aceita AAAA-MM-DD ou DD/MM/AAAA (formato que o Excel grava). Retorna '' se inválida.
+        function dataCSV(txt) {
+            const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(txt);
+            const iso = br ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` : txt;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+            const [a, m, d] = iso.split('-').map(Number);
+            const dt = new Date(a, m - 1, d);
+            return dt.getMonth() === m - 1 && dt.getDate() === d ? iso : '';
+        }
+
+        // Confere o arquivo inteiro antes de gravar. Se houver erro, nada é alterado.
+        function interpretarCaixaCSV(texto) {
+            const existentes = new Map(window.fluxoCaixa.map(t => [String(t.id), t]));
+            const usados = new Set(existentes.keys()), noArquivo = new Set();
+            const updates = {}, erros = []; let novos = 0, atualizados = 0, proximoId = Date.now();
+
+            lerCSV(texto).forEach((c, idx) => {
+                if (idx === 0 || c.every(v => v === '')) return;
+                const erro = msg => erros.push(`Linha ${idx + 1}: ${msg}`);
+                if (c.length < 6) return erro('faltam colunas.');
+                if (c.length > 13) return erro('há colunas a mais (talvez um ";" na descrição).');
+
+                let id = c[0].replace(/^="?|"$/g, '');
+                if (id === '') {
+                    while (usados.has(String(proximoId))) proximoId++;
+                    id = String(proximoId);
+                } else if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) {
+                    return erro(`ID "${id}" inválido ou abreviado pelo Excel. Exporte o arquivo de novo pelo sistema.`);
+                }
+                if (noArquivo.has(id)) return erro(`ID ${id} repetido no arquivo.`);
+                noArquivo.add(id); usados.add(id);
+
+                const data = dataCSV(c[1]);
+                const tipo = c[2].toLowerCase().replace('í', 'i');
+                const valor = numeroCSV(c[5]);
+                if (!data) return erro(`data "${c[1]}" inválida.`);
+                if (tipo !== 'entrada' && tipo !== 'saida') return erro(`tipo "${c[2]}" inválido (use entrada ou saida).`);
+                if (isNaN(valor)) return erro(`valor "${c[5]}" inválido.`);
+
+                const atual = existentes.get(id);
+                const base = { id: Number(id), data, tipo, categoria: c[3], descricao: c[4], valor };
+                let extras = {};
+                if (c.length >= 12) {
+                    const formaPagamento = c[7] || 'sem_taxa';
+                    extras = {
+                        valorBruto: numeroCSV(c[6] || c[5]),
+                        formaPagamento,
+                        formaPagamentoLabel: TAXAS_MERCADO_PAGO[formaPagamento]?.label || 'Dinheiro / Sem taxa',
+                        taxaPercentual: numeroCSV(c[8]),
+                        taxaValor: numeroCSV(c[9]),
+                        skuVenda: c[10],
+                        qtdVendida: parseInt(c[11]) || 0
+                    };
+                    if ([extras.valorBruto, extras.taxaPercentual, extras.taxaValor].some(isNaN)) return erro('valor bruto ou taxa inválidos.');
+                } else if (!atual || Number(atual.valor) !== valor) {
+                    extras = { valorBruto: valor, formaPagamento: 'sem_taxa', formaPagamentoLabel: TAXAS_MERCADO_PAGO.sem_taxa.label, taxaPercentual: 0, taxaValor: 0 };
+                }
+                // Parte do registro atual para preservar o comprovante, que não vai no CSV.
+                updates[`caixa/${id}`] = { ...(atual || {}), ...base, ...extras };
+                if (atual) atualizados++; else novos++;
+            });
+            return { updates, erros, novos, atualizados };
         }
 
         function importarCaixaExcel(evento) {
             const file = evento.target.files[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
-                const text = e.target.result; const linhas = text.split("\n");
-                try {
-                    for (let i = 1; i < linhas.length; i++) {
-                        if (linhas[i].trim() === "") continue; const colunas = linhas[i].split(";");
-                        if(colunas.length >= 6) {
-                            const valorLiquido = parseFloat((colunas[5] || '0').replace(',', '.'));
-                            const formatoNovo = colunas.length >= 12;
-                            const formaPagamento = formatoNovo ? (colunas[7] || 'sem_taxa') : 'sem_taxa';
-                            const t = {
-                                id: parseInt(colunas[0]) || Date.now() + i,
-                                data: colunas[1],
-                                tipo: colunas[2],
-                                categoria: colunas[3],
-                                descricao: colunas[4],
-                                valor: valorLiquido,
-                                valorBruto: formatoNovo ? parseFloat((colunas[6] || colunas[5] || '0').replace(',', '.')) : valorLiquido,
-                                formaPagamento,
-                                formaPagamentoLabel: TAXAS_MERCADO_PAGO[formaPagamento]?.label || 'Dinheiro / Sem taxa',
-                                taxaPercentual: formatoNovo ? parseFloat((colunas[8] || '0').replace(',', '.')) : 0,
-                                taxaValor: formatoNovo ? parseFloat((colunas[9] || '0').replace(',', '.')) : 0,
-                                skuVenda: formatoNovo ? (colunas[10] || '') : '',
-                                qtdVendida: formatoNovo ? (parseInt(colunas[11]) || 0) : 0
-                            };
-                            db.ref('caixa/' + t.id).set(t);
-                        }
-                    }
-                    alert("Importado com sucesso!");
-                } catch(err) { alert("Erro ao ler o arquivo CSV."); }
+                // O Excel costuma salvar CSV em Windows-1252; sem isto os acentos seriam perdidos.
+                let texto;
+                try { texto = new TextDecoder('utf-8', { fatal: true }).decode(e.target.result); }
+                catch (_) { texto = new TextDecoder('windows-1252').decode(e.target.result); }
+
+                const { updates, erros, novos, atualizados } = interpretarCaixaCSV(texto);
+                if (erros.length) {
+                    alert('Nada foi importado. Corrija o arquivo e tente de novo:\n\n' + erros.slice(0, 8).join('\n') + (erros.length > 8 ? `\n... e mais ${erros.length - 8} erro(s).` : ''));
+                    return;
+                }
+                if (novos + atualizados === 0) { alert('Nenhum lançamento encontrado no arquivo.'); return; }
+                if (!confirm(`Importar ${novos} lançamento(s) novo(s) e atualizar ${atualizados} existente(s)?\n\nA importação não altera o estoque.`)) return;
+                db.ref().update(updates)
+                    .then(() => alert('Importado com sucesso!'))
+                    .catch(err => alert('Erro ao importar: ' + err.message));
             };
-            reader.readAsText(file); evento.target.value = ''; 
+            reader.readAsArrayBuffer(file); evento.target.value = '';
         }
 
         function exportarBackup() {
