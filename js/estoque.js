@@ -92,7 +92,7 @@ function ajustarEstoque(sku, delta) {
     if (!item) return;
     const novoValor = (item.stock || 0) + delta;
     if (novoValor < 0) { avisar("O estoque não pode ficar negativo."); return; }
-    db.ref('estoque/' + sku).update({ stock: novoValor });
+    db.ref('estoque/' + sku).update({ stock: somarNaNuvem(delta) }).catch(err => avisar('Erro ao ajustar o estoque: ' + err.message));
 }
 
 function excluirVariante(sku) {
@@ -274,12 +274,12 @@ function confirmarConsumo() {
     const gramas = parseFloat(document.getElementById('consumoGramas').value);
     if (!f) { avisar('Escolha o rolo.'); return; }
     if (isNaN(gramas) || gramas <= 0) { avisar('Informe as gramas usadas.'); return; }
-    let restante = f.restante - gramas;
+    let restante = f.restante - gramas, valor = somarNaNuvem(-gramas);
     if (restante < 0) {
         if (!confirm(`O rolo ${nomeRolo(f)} só tinha ${Math.round(f.restante)} g. Registrar como vazio (0 g)?`)) return;
-        restante = 0;
+        restante = 0; valor = 0;
     }
-    const updates = { [`filamentos/${f.id}/restante`]: restante };
+    const updates = { [`filamentos/${f.id}/restante`]: valor };
     if (window.consumoFilaId && document.getElementById('consumoRemoverFila').checked) updates['fila/' + window.consumoFilaId] = null;
     gravarComTrava('btnConfirmarConsumo', updates, () => {
         fecharConsumo();

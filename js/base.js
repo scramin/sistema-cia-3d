@@ -303,6 +303,10 @@ function normalizar(txt) { return String(txt ?? '').normalize('NFD').replace(/[\
 // Avisos que aparecem embaixo e somem sozinhos (não travam a tela como a janela "OK").
 // A cor vem do texto: erro (vermelho), atenção (amarelo), sucesso (verde) ou informação (azul).
 // Baixa um arquivo de código só quando ele for usado (uma vez só).
+// Soma ou subtrai direto na nuvem. Duas vendas ao mesmo tempo (ex: você e um ajudante)
+// descontam as duas, em vez de uma gravar por cima da outra.
+function somarNaNuvem(n) { return firebase.database.ServerValue.increment(n); }
+
 // Chave do e-mail no banco (o Firebase não aceita "." em nomes de chave).
 function chaveEmail(email) { return String(email || '').trim().toLowerCase().split('.').join(','); }
 window.modoAjudante = false;
