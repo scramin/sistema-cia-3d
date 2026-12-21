@@ -1,7 +1,7 @@
 // Guarda os arquivos do sistema no aparelho, para abrir rápido e funcionar como app.
 // Os DADOS não passam por aqui: continuam indo direto para o Firebase.
 // Ao mudar a lista abaixo, aumente o número da versão.
-const VERSAO = 'cia-3d-v2';
+const VERSAO = 'cia-3d-v4';
 
 const ARQUIVOS_DO_SITE = [
     './',
@@ -15,17 +15,17 @@ const ARQUIVOS_DO_SITE = [
 
 // Bibliotecas com versão fixa: nunca mudam, então podem vir direto do aparelho.
 const BIBLIOTECAS = [
-    'https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js',
-    'https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js',
-    'https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js',
+    'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js',
+    'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js',
+    'https://www.gstatic.com/firebasejs/13.5.1/firebase-database-compat.js',
     'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js'
 ];
 
 self.addEventListener('install', evento => {
     evento.waitUntil(caches.open(VERSAO).then(async cache => {
-        await cache.addAll(ARQUIVOS_DO_SITE);
-        // Uma biblioteca que falhe agora é guardada na próxima vez que for usada.
-        await Promise.all(BIBLIOTECAS.map(url => cache.add(url).catch(() => {})));
+        // Um arquivo que falte no site não pode impedir o app de se atualizar:
+        // cada um é guardado separadamente e o que falhar é guardado no próximo uso.
+        await Promise.all([...ARQUIVOS_DO_SITE, ...BIBLIOTECAS].map(url => cache.add(url).catch(() => {})));
     }));
     self.skipWaiting();
 });
