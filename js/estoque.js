@@ -30,7 +30,9 @@ function salvarVarianteEstoque() {
     if (window.skuEditando) {
         const sku = window.skuEditando;
         if (!window.estoqueSalvo.some(i => i.sku === sku)) { avisar('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
-        gravarComTrava('btnSalvarVariante', { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd, [`estoque/${sku}/custo`]: custo }, () => {
+        const upd = { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd, [`estoque/${sku}/custo`]: custo };
+        if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; upd[`estoque/${sku}/fotoEm`] = Date.now(); }
+        gravarComTrava('btnSalvarVariante', upd, () => {
             cancelarEdicaoVariante();
             avisar(`Produto SKU ${sku} atualizado!`);
         });
@@ -47,19 +49,24 @@ function salvarVarianteEstoque() {
         stock: qtd
     };
     if (custo !== null) novaVariante.custo = custo;
+    const upd = { ['estoque/' + sku]: novaVariante };
+    if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; novaVariante.fotoEm = Date.now(); }
 
-    gravarComTrava('btnSalvarVariante', { ['estoque/' + sku]: novaVariante }, () => {
-        document.getElementById('estNome').value = '';
-        document.getElementById('estCor').value = '';
-        document.getElementById('estPreco').value = '';
-        document.getElementById('estCusto').value = '';
-        document.getElementById('estQtd').value = '1';
+    gravarComTrava('btnSalvarVariante', upd, () => {
+        cancelarEdicaoVariante();
         avisar(`Variante cadastrada com sucesso! SKU gerado: ${sku}`);
     });
 }
 
 function editarVariante(sku) {
     const item = window.estoqueSalvo.find(i => i.sku === sku); if (!item) return;
+    limparFotoEstoque();
+    if (item.fotoEm) db.ref('imagens/estoque/' + sku).once('value').then(s => {
+        if (s.val() && window.skuEditando === sku && !window.fotoEstoqueBase64) {
+            const p = document.getElementById('estFotoPrevia'); p.src = s.val(); p.style.display = 'block';
+            document.getElementById('estFotoNome').textContent = 'Foto atual (escolha outra para trocar)';
+        }
+    }).catch(() => {});
     window.skuEditando = sku;
     const sel = document.getElementById('estMaterial');
     if (![...sel.options].some(o => o.value === item.material)) sel.add(new Option(item.material, item.material));
@@ -77,6 +84,7 @@ function editarVariante(sku) {
 }
 
 function cancelarEdicaoVariante() {
+    limparFotoEstoque();
     window.skuEditando = null;
     ['estNome', 'estCor', 'estPreco', 'estCusto'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('estQtd').value = '1';
@@ -98,7 +106,7 @@ function ajustarEstoque(sku, delta) {
 function excluirVariante(sku) {
     if (confirm(`Deseja excluir a variante SKU ${sku} do estoque?`)) {
         if (window.skuEditando === sku) cancelarEdicaoVariante();
-        db.ref('estoque/' + sku).remove();
+        db.ref().update({ ['estoque/' + sku]: null, ['imagens/estoque/' + sku]: null }).catch(err => avisar('Erro ao excluir: ' + err.message));
     }
 }
 
@@ -130,7 +138,7 @@ function renderizarEstoque() {
         html += `
             <tr>
                 <td><code style="color:var(--accent); font-weight:bold; font-size:15px;">${i.sku}</code></td>
-                <td><strong>${esc(i.nome)}</strong></td>
+                <td>${miniaturaProduto(i, 36)}<strong>${esc(i.nome)}</strong></td>
                 <td>${esc(i.material)} - ${esc(i.cor)}</td>
                 <td>${formatarMoeda(i.preco)}${typeof i.custo === 'number' ? `<div style="font-size:11px; color:var(--text-muted);">Custo ${formatarMoeda(i.custo)}${i.preco > 0 ? ` · Margem ${Math.round((i.preco - i.custo) / i.preco * 100)}%` : ''}</div>` : ''}</td>
                 <td><span style="font-size:16px; font-weight:bold; color:${i.stock <= 0 ? 'var(--danger)' : (i.stock <= window.config.estoqueMinimo ? 'var(--warning)' : 'var(--success)')};">${i.stock} un.</span></td>
@@ -298,6 +306,9 @@ function exportarOrcamentoParaEstoque(id) {
     const custoLote = typeof o.dados?.custoBaseRaw === 'number' ? o.dados.custoBaseRaw : parseFloat(String(o.dados?.custoBase || '').replace(/[^\d,]/g, '').replace(',', '.'));
     cancelarEdicaoVariante();
     if (custoLote > 0) document.getElementById('estCusto').value = (custoLote / qtdLote).toFixed(2);
+    // A foto do orçamento vira a foto do produto.
+    const fotoOrc = o.imagem ? Promise.resolve(o.imagem) : (o.fotoEm ? db.ref('imagens/orcamentos/' + o.id).once('value').then(s => s.val()) : Promise.resolve(null));
+    fotoOrc.then(f => { if (f && !window.skuEditando) definirFotoEstoque(f, 'Foto do orçamento'); }).catch(() => {});
     document.getElementById('estNome').value = o.nome || '';
     document.getElementById('estPreco').value = valorUnitario > 0 ? valorUnitario.toFixed(2) : '';
     abrirAba('tab-estoque');
@@ -321,6 +332,8 @@ function renderizarRankingVendas() {
 
     const diaSelecionado = document.getElementById('filtroRankingDia')?.value || '';
     const periodo = document.getElementById('filtroRankingPeriodo')?.value || 'todos';
+    const avisoRk = document.getElementById('avisoHistoricoRanking');
+    if (avisoRk) avisoRk.innerHTML = (periodo === 'todos' || Number(periodo) > 60 || (diaSelecionado && diaSelecionado < inicioJanelaCaixa())) ? avisoHistoricoParcial() : '';
     const agora = new Date();
     const limite = periodo !== 'todos' ? new Date(agora.getTime() - Number(periodo) * 86400000) : null;
 
@@ -393,4 +406,153 @@ function renderizarRankingVendas() {
     const nomes = recomendados.map(x => `${esc(x.nome)} (+${x.produzir} para reposição)`).join(', ');
     const textoLucro = comLucro.length ? ` 💰 Mais lucrativo: <strong>${esc(comLucro[0].nome)}</strong> (${formatarMoeda(comLucro[0].lucro)}).` : ' 💰 Cadastre o custo de produção dos produtos para ver o lucro.';
     rec.innerHTML = `📈 <strong>Recomendação de produção:</strong> ${filtroTexto}, <strong>${esc(lider.nome)}</strong> lidera com <strong>${lider.qtd} unidade(s) vendida(s)</strong>. ${nomes ? `Pelo ritmo de vendas dos últimos ${diasParaRecomendacao} dia(s), priorize: <strong>${nomes}</strong>. O cálculo busca manter aproximadamente 2 semanas de cobertura de estoque.` : `Não há produtos abaixo do nível de reposição calculado para o ritmo recente de vendas.`}${textoLucro}`;
+}
+
+// --- FOTOS DOS PRODUTOS ---
+// Ficam em imagens/estoque/{sku} (pequenas, 300 px) e só são baixadas quando aparecem na tela.
+window.fotoEstoqueBase64 = null;
+
+function definirFotoEstoque(dados, rotulo) {
+    window.fotoEstoqueBase64 = dados;
+    const previa = document.getElementById('estFotoPrevia');
+    previa.src = dados || ''; previa.style.display = dados ? 'block' : 'none';
+    const nome = document.getElementById('estFotoNome');
+    nome.textContent = dados ? `✅ ${rotulo || 'Foto escolhida'}` : 'Nenhuma foto escolhida';
+    nome.style.color = dados ? 'var(--success)' : '';
+}
+
+function processarFotoEstoque(evento) {
+    carregarFotoDoCampo(evento, 300, dados => { if (dados) definirFotoEstoque(dados, evento.target.files[0]?.name); });
+}
+
+function limparFotoEstoque() {
+    window.fotoEstoqueBase64 = null;
+    document.getElementById('estFoto').value = '';
+    definirFotoEstoque(null);
+}
+
+// Miniatura que carrega sozinha quando aparece na tela.
+function miniaturaProduto(item, tamanho) {
+    if (!item.fotoEm) return '';
+    const chave = `e:${item.sku}:${item.fotoEm}`, foto = window.cacheFotos.get(chave);
+    const estilo = `width:${tamanho}px; height:${tamanho}px; object-fit:cover; border-radius:6px; vertical-align:middle; margin-right:8px; background:#333;`;
+    return foto ? `<img src="${esc(foto)}" alt="" style="${estilo}">` : `<img alt="" data-foto-estoque="${item.sku}" data-versao="${item.fotoEm}" style="${estilo}">`;
+}
+
+let observadorFotosEstoque = null;
+function carregarFotosEstoqueVisiveis() {
+    if (!observadorFotosEstoque) observadorFotosEstoque = new IntersectionObserver(entradas => {
+        entradas.filter(e => e.isIntersecting).forEach(e => {
+            const img = e.target; observadorFotosEstoque.unobserve(img);
+            const chave = `e:${img.dataset.fotoEstoque}:${img.dataset.versao}`;
+            const usar = d => { if (d) { window.cacheFotos.set(chave, d); document.querySelectorAll(`img[data-foto-estoque="${img.dataset.fotoEstoque}"]`).forEach(x => { x.src = d; x.removeAttribute('data-foto-estoque'); }); } };
+            if (window.cacheFotos.has(chave)) usar(window.cacheFotos.get(chave));
+            else db.ref('imagens/estoque/' + img.dataset.fotoEstoque).once('value').then(s => usar(s.val())).catch(() => {});
+        });
+    }, { rootMargin: '200px' });
+    document.querySelectorAll('img[data-foto-estoque]').forEach(img => observadorFotosEstoque.observe(img));
+}
+
+// --- KITS E COMBOS ---
+// kits/{id}: { id, nome, preco, itens: { sku: quantidade } }
+window.kits = [];
+window.idKitEditando = null;
+
+function produtosDoKit(k) {
+    return Object.entries(k.itens || {}).map(([sku, qtd]) => ({ sku, qtd: Number(qtd) || 0, item: window.estoqueSalvo.find(i => i.sku === sku) }));
+}
+// Quantos kits completos o estoque permite montar.
+function kitsDisponiveis(k, uso = {}) {
+    const partes = produtosDoKit(k);
+    if (!partes.length || partes.some(p => !p.item || p.qtd <= 0)) return 0;
+    return Math.max(0, Math.min(...partes.map(p => Math.floor(((Number(p.item.stock) || 0) - (uso[p.sku] || 0)) / p.qtd))));
+}
+function precoSeparado(k) { return produtosDoKit(k).reduce((s, p) => s + (p.item ? (Number(p.item.preco) || 0) * p.qtd : 0), 0); }
+
+function adicionarLinhaKit(sku = '', qtd = 1) {
+    const linha = document.createElement('div');
+    linha.className = 'linha-kit';
+    linha.style.cssText = 'display:flex; gap:6px; align-items:center; margin-bottom:8px;';
+    const opcoes = [...window.estoqueSalvo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map(i => `<option value="${i.sku}" ${i.sku === sku ? 'selected' : ''}>${esc(i.nome)} · ${esc(i.cor)} (${formatarMoeda(Number(i.preco) || 0)})</option>`).join('');
+    linha.innerHTML = `<select class="kit-sku" onchange="atualizarResumoKit()" aria-label="Produto" style="flex:3; min-width:0;"><option value="">Escolha o produto</option>${opcoes}</select>
+        <input type="number" inputmode="numeric" class="kit-qtd" value="${qtd}" min="1" oninput="atualizarResumoKit()" aria-label="Quantidade" style="flex:1; min-width:0; max-width:80px;">
+        <button class="btn-remove-fila" onclick="this.parentElement.remove(); atualizarResumoKit();" aria-label="Tirar do kit">X</button>`;
+    document.getElementById('kitItens').appendChild(linha);
+    atualizarResumoKit();
+}
+
+function lerFormularioKit() {
+    const itens = {};
+    document.querySelectorAll('#kitItens .linha-kit').forEach(l => {
+        const sku = l.querySelector('.kit-sku').value, qtd = parseInt(l.querySelector('.kit-qtd').value) || 0;
+        if (sku && qtd > 0) itens[sku] = (itens[sku] || 0) + qtd;
+    });
+    return { nome: document.getElementById('kitNome').value.trim(), preco: parseFloat(document.getElementById('kitPreco').value), itens };
+}
+
+function atualizarResumoKit() {
+    const k = lerFormularioKit(), separado = precoSeparado(k), el = document.getElementById('kitResumo');
+    if (!Object.keys(k.itens).length) { el.textContent = 'Adicione os produtos que formam o kit.'; return; }
+    const eco = separado - (k.preco || 0);
+    el.innerHTML = `Separados custariam <strong>${formatarMoeda(separado)}</strong>` + (k.preco > 0 ? (eco > 0 ? ` · o cliente economiza <strong style="color:var(--success);">${formatarMoeda(eco)}</strong>` : ' · o kit não dá desconto') : '');
+}
+
+function salvarKit() {
+    const k = lerFormularioKit();
+    if (!k.nome) { avisar('Dê um nome ao kit.'); return; }
+    if (isNaN(k.preco) || k.preco <= 0) { avisar('Informe o preço do kit.'); return; }
+    if (!Object.keys(k.itens).length) { avisar('Adicione pelo menos um produto ao kit.'); return; }
+    const total = Object.values(k.itens).reduce((s, q) => s + q, 0);
+    if (total < 2) { avisar('Um kit precisa de pelo menos 2 peças (ex: 2 do mesmo produto ou 2 produtos diferentes).'); return; }
+    const id = window.idKitEditando || Date.now();
+    gravarComTrava('btnSalvarKit', { ['kits/' + id]: { id, nome: k.nome, preco: k.preco, itens: k.itens } }, () => {
+        cancelarEdicaoKit(); avisar(`Kit "${k.nome}" salvo! Ele já aparece na Venda rápida.`);
+    });
+}
+
+function editarKit(id) {
+    const k = window.kits.find(x => x.id === id); if (!k) return;
+    cancelarEdicaoKit();
+    window.idKitEditando = id;
+    document.getElementById('kitNome').value = k.nome;
+    document.getElementById('kitPreco').value = k.preco;
+    document.getElementById('kitItens').innerHTML = '';
+    Object.entries(k.itens || {}).forEach(([sku, qtd]) => adicionarLinhaKit(sku, qtd));
+    document.getElementById('tituloKit').textContent = `✏️ Editando kit "${k.nome}"`;
+    document.getElementById('btnSalvarKit').innerHTML = '🔄 Atualizar kit';
+    document.getElementById('btnCancelarKit').style.display = 'block';
+    document.getElementById('cardKits').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelarEdicaoKit() {
+    window.idKitEditando = null;
+    document.getElementById('kitNome').value = ''; document.getElementById('kitPreco').value = '';
+    document.getElementById('kitItens').innerHTML = '';
+    document.getElementById('tituloKit').textContent = '🎁 Kits e combos';
+    document.getElementById('btnSalvarKit').innerHTML = '💾 Salvar kit';
+    document.getElementById('btnCancelarKit').style.display = 'none';
+    atualizarResumoKit();
+}
+
+function excluirKit(id) {
+    const k = window.kits.find(x => x.id === id); if (!k) return;
+    if (!confirm(`Excluir o kit "${k.nome}"? Os produtos continuam no estoque.`)) return;
+    if (window.idKitEditando === id) cancelarEdicaoKit();
+    db.ref('kits/' + id).remove().catch(err => avisar('Erro ao excluir: ' + err.message));
+}
+
+function renderizarKits() {
+    const el = document.getElementById('listaKits');
+    if (!el) return;
+    if (!window.kits.length) { el.innerHTML = '<p style="color:var(--text-muted); font-size:13px; margin:0;">Nenhum kit cadastrado.</p>'; return; }
+    el.innerHTML = window.kits.map(k => {
+        const partes = produtosDoKit(k), falta = partes.some(p => !p.item), disp = kitsDisponiveis(k);
+        return `<div class="vr-linha" style="align-items:flex-start;">
+            <span style="flex:1;">🎁 <strong>${esc(k.nome)}</strong> · <strong style="color:var(--accent);">${formatarMoeda(k.preco)}</strong>
+                <br><span style="font-size:12px; color:var(--text-muted);">${partes.map(p => `${p.qtd}x ${p.item ? esc(p.item.nome) + ' ' + esc(p.item.cor) : '<span style="color:var(--danger);">produto excluído</span>'}`).join(' + ')}</span>
+                <br><span style="font-size:12px; color:${falta || !disp ? 'var(--danger)' : 'var(--success)'};">${falta ? '⚠️ Edite o kit: um produto foi excluído' : `Dá para montar ${disp} kit(s) com o estoque atual`}</span></span>
+            <button onclick="editarKit(${k.id})" aria-label="Editar kit">✏️</button>
+            <button onclick="excluirKit(${k.id})" aria-label="Excluir kit" style="background:var(--danger);">🗑️</button></div>`;
+    }).join('');
 }

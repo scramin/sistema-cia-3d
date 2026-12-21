@@ -83,6 +83,7 @@ function aplicarConfig(c) {
     if (Array.isArray(c.materiais) && c.materiais.length) cfg.materiais = c.materiais.filter(Boolean);
     if (typeof c.estoqueMinimo === 'number') cfg.estoqueMinimo = c.estoqueMinimo;
     if (typeof c.sinalPercentual === 'number') cfg.sinalPercentual = c.sinalPercentual;
+    cfg.metaMensal = typeof c.metaMensal === 'number' ? c.metaMensal : 0;
     cfg.ultimoBackup = c.ultimoBackup || null;
     window.configCarregada = true;
 
@@ -93,7 +94,7 @@ function aplicarConfig(c) {
     document.querySelectorAll('.viaBaixaTxt').forEach(el => el.textContent = formatarMoeda(cfg.viabilidade.baixa));
     document.querySelectorAll('.viaAltaTxt').forEach(el => el.textContent = formatarMoeda(cfg.viabilidade.alta));
     renderizarAjustesExtras();
-    calcular(); renderizarEstoque(); checarBackup();
+    calcular(); renderizarEstoque(); checarBackup(); renderizarMeta();
 }
 
 function renderizarAjustesExtras() {
@@ -177,11 +178,12 @@ function aplicarTaxas(taxas) {
 
 // Retorna true se o arquivo foi gerado.
 async function exportarBackup() {
+    if (window.nuvemConectada) await carregarHistoricoCompleto();
     if (!window.nuvemConectada) { avisar('Conecte-se à internet para fazer o backup: as fotos precisam ser baixadas da nuvem.'); return false; }
     try {
         const imagens = (await db.ref('imagens').once('value')).val() || {};
         const taxas = {}; ['mp_pix', 'mp_debito', 'mp_credito'].forEach(m => taxas[m] = TAXAS_MERCADO_PAGO[m].taxa);
-        const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, clientes: window.clientes, encomendas: window.encomendas, equipe: { ajudantes: window.ajudantes || {} }, taxas, imagens,
+        const completo = { orcamentos: window.orcamentosSalvos, caixa: window.fluxoCaixa, impressoras: window.impressoras, estoque: window.estoqueSalvo, fila: window.filaItens, filamentos: window.filamentos, kits: window.kits, clientes: window.clientes, encomendas: window.encomendas, equipe: { ajudantes: window.ajudantes || {} }, taxas, imagens,
             configuracoes: { multiplicadores: window.config.multiplicadores, viabilidade: window.config.viabilidade, materiais: window.config.materiais, estoqueMinimo: window.config.estoqueMinimo, sinalPercentual: window.config.sinalPercentual } };
         const url = URL.createObjectURL(new Blob([JSON.stringify(completo)], { type: "application/json" }));
         const a = document.createElement('a'); a.href = url; a.download = `Backup_CiA_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`; a.click();
@@ -203,9 +205,9 @@ function importarBackup(evento) {
                 gravacoes.push([`${no}/${x[chave]}`, x]);
             });
             // As fotos vão primeiro, para nenhum registro apontar para foto que ainda não chegou.
-            ['orcamentos', 'caixa'].forEach(no => Object.entries(obj.imagens?.[no] || {}).forEach(([id, foto]) => gravacoes.push([`imagens/${no}/${id}`, foto])));
+            ['orcamentos', 'caixa', 'estoque'].forEach(no => Object.entries(obj.imagens?.[no] || {}).forEach(([id, foto]) => gravacoes.push([`imagens/${no}/${id}`, foto])));
             juntar('orcamentos', obj.orcamentos, 'id'); juntar('caixa', obj.caixa, 'id'); juntar('impressoras', obj.impressoras, 'id');
-            juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id'); juntar('clientes', obj.clientes, 'id'); if (obj.equipe?.ajudantes) gravacoes.push(['equipe/ajudantes', obj.equipe.ajudantes]); juntar('encomendas', obj.encomendas, 'id');
+            juntar('estoque', obj.estoque, 'sku'); juntar('fila', obj.fila, 'filaId'); juntar('filamentos', obj.filamentos, 'id'); juntar('kits', obj.kits, 'id'); juntar('clientes', obj.clientes, 'id'); if (obj.equipe?.ajudantes) gravacoes.push(['equipe/ajudantes', obj.equipe.ajudantes]); juntar('encomendas', obj.encomendas, 'id');
             if (obj.taxas) gravacoes.push(['configuracoes/taxas', obj.taxas]);
             ['multiplicadores', 'viabilidade', 'materiais', 'estoqueMinimo', 'sinalPercentual'].forEach(k => { if (obj.configuracoes?.[k] !== undefined) gravacoes.push(['configuracoes/' + k, obj.configuracoes[k]]); });
             if (!gravacoes.length) throw new Error('vazio');
@@ -259,7 +261,9 @@ function regrasFirebase() {
         '.read': DONO, '.write': DONO,
         equipe: { ajudantes: { $k: { '.read': "auth != null && auth.token.email != null && auth.token.email.toLowerCase().replace('.', ',') == $k" } } },
         estoque: { '.read': AJ, $sku: { stock: { '.write': `${AJ} && data.exists() && newData.isNumber() && newData.val() >= 0` } } },
-        caixa: { '.read': AJ, $id: { '.write': `${AJ} && ((!data.exists() && newData.child('vendaId').exists() && newData.child('tipo').val() == 'entrada') || (data.exists() && data.child('vendaId').exists() && !newData.exists()))` } },
+        kits: { '.read': AJ },
+        imagens: { estoque: { '.read': AJ } },
+        caixa: { '.read': AJ, '.indexOn': ['data'], $id: { '.write': `${AJ} && ((!data.exists() && newData.child('vendaId').exists() && newData.child('tipo').val() == 'entrada') || (data.exists() && data.child('vendaId').exists() && !newData.exists()))` } },
         configuracoes: { taxas: { '.read': AJ }, estoqueMinimo: { '.read': AJ } }
     } }, null, 2);
 }

@@ -153,16 +153,12 @@ function iniciarOuvintesFirebase() {
         checarBackup();
     });
 
-    db.ref('caixa').on('value', snap => {
-        marcarCarregado('caixa');
-        const data = snap.val();
-        window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
-        renderizarCaixa();
-        renderizarRankingVendas();
-        renderizarVendaRapida();
-        atualizarStatusFotos();
-        checarBackup();
+    db.ref('kits').on('value', snap => {
+        window.kits = Object.values(snap.val() || {}).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+        renderizarKits(); renderizarVendaRapida();
     });
+
+    ouvirCaixa();
 
     if (!window.modoAjudante) db.ref('fila').on('value', snap => {
         window.filaItens = Object.values(snap.val() || {});
@@ -203,6 +199,7 @@ function iniciarOuvintesFirebase() {
         const data = snap.val();
         window.estoqueSalvo = data ? Object.values(data) : [];
         renderizarEstoque();
+        renderizarKits();
         atualizarDropdownVendaEstoque();
         renderizarRankingVendas();
         renderizarVendaRapida();
@@ -310,6 +307,7 @@ function somarNaNuvem(n) { return firebase.database.ServerValue.increment(n); }
 // Chave do e-mail no banco (o Firebase não aceita "." em nomes de chave).
 function chaveEmail(email) { return String(email || '').trim().toLowerCase().split('.').join(','); }
 window.modoAjudante = false;
+window.carrinhoKits = {};  // id do kit -> quantidade (venda rápida)
 
 const scriptsCarregados = {};
 function carregarScript(src) {
@@ -405,4 +403,51 @@ function numeroWhatsApp(txt) {
     let n = String(txt || '').replace(/\D/g, '');
     if (n.length === 10 || n.length === 11) n = '55' + n;
     return (n.length === 12 || n.length === 13) && n.startsWith('55') ? n : '';
+}
+
+// --- CAIXA LEVE ---
+// Ao abrir, baixa só o mês atual e os 2 anteriores. O histórico completo vem quando
+// for pedido (meses antigos, "todos os meses", planilha, backup).
+window.historicoCompleto = false;
+let refCaixa = null;
+
+function inicioJanelaCaixa() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 2);
+    return obterDataLocalISO(d).slice(0, 8) + '01';
+}
+
+function ouvirCaixa() {
+    if (refCaixa) refCaixa.off();
+    refCaixa = window.historicoCompleto ? db.ref('caixa') : db.ref('caixa').orderByChild('data').startAt(inicioJanelaCaixa());
+    return new Promise(pronto => {
+        refCaixa.on('value', snap => {
+            marcarCarregado('caixa');
+            const data = snap.val();
+            window.fluxoCaixa = data ? Object.values(data).sort((a, b) => b.id - a.id) : [];
+            renderizarCaixa();
+            renderizarRankingVendas();
+            renderizarVendaRapida();
+            renderizarMeta();
+            atualizarStatusFotos();
+            checarBackup();
+            pronto();
+        });
+    });
+}
+
+let carregandoHistorico = null;
+function carregarHistoricoCompleto() {
+    if (!window.historicoCompleto) {
+        avisar('⏳ Carregando o histórico completo do Caixa...', 'info');
+        window.historicoCompleto = true;
+        carregandoHistorico = ouvirCaixa();
+    }
+    return carregandoHistorico || Promise.resolve();
+}
+
+// Aviso com botão, mostrado onde o histórico parcial pode confundir.
+function avisoHistoricoParcial() {
+    if (window.historicoCompleto) return '';
+    const [a, m] = inicioJanelaCaixa().split('-');
+    return `<div class="aviso-historico">ℹ️ Mostrando lançamentos desde ${m}/${a}, para o sistema abrir rápido. <button class="btn-backup" onclick="carregarHistoricoCompleto()">📂 Carregar histórico completo</button></div>`;
 }

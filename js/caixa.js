@@ -61,20 +61,57 @@ function renderizarVendaRapida() {
     const prods = window.estoqueSalvo
         .filter(i => !busca || normalizar(`${i.sku} ${i.nome} ${i.cor} ${i.material}`).includes(busca))
         .sort((a, b) => (vendidos[b.sku] || 0) - (vendidos[a.sku] || 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-    document.getElementById('vrProdutos').innerHTML = prods.length ? prods.map(i => {
-        const noCarrinho = window.carrinho[i.sku] || 0, livre = (Number(i.stock) || 0) - noCarrinho;
+    const kits = (window.kits || []).filter(k => !busca || normalizar(k.nome).includes(busca));
+    const uso = usoDoCarrinho();
+    const botoesKits = kits.map(k => {
+        const noCarrinho = window.carrinhoKits[k.id] || 0, livre = kitsDisponiveis(k, uso);
+        return `<button class="vr-prod vr-kit ${noCarrinho ? 'no-carrinho' : ''}" onclick="adicionarKitAoCarrinho(${k.id})" ${livre <= 0 ? 'disabled' : ''}>
+            ${noCarrinho ? `<span class="vr-qtd">${noCarrinho}</span>` : ''}
+            <span class="vr-selo">🎁 KIT</span><strong>${esc(k.nome)}</strong><br>
+            <span style="color:var(--accent); font-weight:bold;">${formatarMoeda(k.preco)}</span> <span style="font-size:11px; color:var(--text-muted);">· ${livre} disp.</span></button>`;
+    }).join('');
+    const botoesProdutos = prods.map(i => {
+        const noCarrinho = window.carrinho[i.sku] || 0, livre = (Number(i.stock) || 0) - (uso[i.sku] || 0);
         return `<button class="vr-prod ${noCarrinho ? 'no-carrinho' : ''}" onclick="adicionarAoCarrinho('${i.sku}')" ${livre <= 0 ? 'disabled' : ''}>
             ${noCarrinho ? `<span class="vr-qtd">${noCarrinho}</span>` : ''}
+            ${i.fotoEm ? `<div class="vr-foto">${miniaturaProduto(i, 200)}</div>` : ''}
             <strong>${esc(i.nome)}</strong><br><span style="color:var(--text-muted);">${esc(i.cor)}</span><br>
             <span style="color:var(--accent); font-weight:bold;">${formatarMoeda(Number(i.preco) || 0)}</span> <span style="font-size:11px; color:var(--text-muted);">· ${Math.max(0, livre)} un.</span></button>`;
-    }).join('') : `<div class="empty-state">${window.estoqueSalvo.length ? 'Nenhum produto encontrado.' : 'Cadastre produtos na aba Estoque.'}</div>`;
+    }).join('');
+    document.getElementById('vrProdutos').innerHTML = (botoesKits + botoesProdutos) || `<div class="empty-state">${window.estoqueSalvo.length ? 'Nenhum produto encontrado.' : 'Cadastre produtos na aba Estoque.'}</div>`;
+    carregarFotosEstoqueVisiveis();
     renderizarCarrinho();
     renderizarResumoDia();
 }
 
+// Peças que a venda em montagem já está usando (produtos avulsos + peças dos kits).
+function usoDoCarrinho() {
+    const uso = { ...window.carrinho };
+    Object.entries(window.carrinhoKits || {}).forEach(([id, n]) => {
+        const k = (window.kits || []).find(x => String(x.id) === String(id)); if (!k) return;
+        produtosDoKit(k).forEach(p => { uso[p.sku] = (uso[p.sku] || 0) + p.qtd * n; });
+    });
+    return uso;
+}
+
+function adicionarKitAoCarrinho(id) {
+    const k = window.kits.find(x => x.id === id); if (!k) return;
+    if (kitsDisponiveis(k, usoDoCarrinho()) < 1) { avisar(`Não há peças suficientes no estoque para mais um kit "${k.nome}".`); return; }
+    window.carrinhoKits[id] = (window.carrinhoKits[id] || 0) + 1;
+    renderizarVendaRapida();
+}
+
+function mudarQtdKit(id, delta) {
+    const k = window.kits.find(x => x.id === id);
+    if (delta > 0 && (!k || kitsDisponiveis(k, usoDoCarrinho()) < 1)) { avisar('Não há peças suficientes para mais um kit.'); return; }
+    const nova = (window.carrinhoKits[id] || 0) + delta;
+    if (nova <= 0) delete window.carrinhoKits[id]; else window.carrinhoKits[id] = nova;
+    renderizarVendaRapida();
+}
+
 function adicionarAoCarrinho(sku) {
     const item = window.estoqueSalvo.find(i => i.sku === sku); if (!item) return;
-    if ((window.carrinho[sku] || 0) >= (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. de ${item.nome} em estoque.`); return; }
+    if ((usoDoCarrinho()[sku] || 0) >= (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. de ${item.nome} em estoque.`); return; }
     window.carrinho[sku] = (window.carrinho[sku] || 0) + 1;
     renderizarVendaRapida();
 }
@@ -82,7 +119,7 @@ function adicionarAoCarrinho(sku) {
 function mudarQtdCarrinho(sku, delta) {
     const item = window.estoqueSalvo.find(i => i.sku === sku);
     const nova = (window.carrinho[sku] || 0) + delta;
-    if (item && nova > (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. em estoque.`); return; }
+    if (item && delta > 0 && (usoDoCarrinho()[sku] || 0) + delta > (Number(item.stock) || 0)) { avisar(`Só há ${item.stock} un. em estoque.`); return; }
     if (nova <= 0) delete window.carrinho[sku]; else window.carrinho[sku] = nova;
     renderizarVendaRapida();
 }
@@ -101,17 +138,30 @@ function removerAvulso(idx) { window.avulsos.splice(idx, 1); renderizarCarrinho(
 
 // Monta as linhas da venda e os totais (desconto repartido proporcionalmente).
 function montarVenda() {
-    // Produto excluído do estoque sai do carrinho.
+    // Produto ou kit excluído (ou kit com produto excluído) sai do carrinho.
     Object.keys(window.carrinho).forEach(sku => { if (!window.estoqueSalvo.some(i => i.sku === sku)) delete window.carrinho[sku]; });
-    const linhas = [
-        ...Object.entries(window.carrinho).map(([sku, qtd]) => { const i = window.estoqueSalvo.find(x => x.sku === sku); return { sku, qtd, nome: i.nome, cor: i.cor, bruto: (Number(i.preco) || 0) * qtd, custo: i.custo }; }),
-        ...window.avulsos.map((a, idx) => ({ avulso: idx, qtd: 1, nome: a.nome, bruto: a.valor }))
-    ];
+    Object.keys(window.carrinhoKits).forEach(id => { const k = (window.kits || []).find(x => String(x.id) === id); if (!k || produtosDoKit(k).some(p => !p.item)) delete window.carrinhoKits[id]; });
+    // "exibicao" = o que aparece no carrinho; "linhas" = o que vai para o Caixa (um lançamento por produto).
+    const exibicao = [], linhas = [];
+    Object.entries(window.carrinho).forEach(([sku, qtd]) => {
+        const i = window.estoqueSalvo.find(x => x.sku === sku);
+        const l = { sku, qtd, nome: i.nome, cor: i.cor, bruto: (Number(i.preco) || 0) * qtd, custo: i.custo };
+        exibicao.push(l); linhas.push(l);
+    });
+    Object.entries(window.carrinhoKits).forEach(([id, n]) => {
+        const k = window.kits.find(x => String(x.id) === id), partes = produtosDoKit(k);
+        exibicao.push({ kit: k.id, qtd: n, nome: k.nome, bruto: k.preco * n, partes });
+        // O preço do kit é repartido entre as peças pelo preço normal de cada uma (para o ranking e o lucro).
+        const base = partes.reduce((s, p) => s + (Number(p.item.preco) || 0) * p.qtd, 0);
+        partes.forEach(p => linhas.push({ sku: p.sku, qtd: p.qtd * n, nome: p.item.nome, cor: p.item.cor, custo: p.item.custo, kitNome: k.nome,
+            bruto: k.preco * n * (base > 0 ? (Number(p.item.preco) || 0) * p.qtd / base : 1 / partes.length) }));
+    });
+    window.avulsos.forEach((a, idx) => { const l = { avulso: idx, qtd: 1, nome: a.nome, bruto: a.valor }; exibicao.push(l); linhas.push(l); });
     const subtotal = linhas.reduce((s, l) => s + l.bruto, 0);
     const desconto = Math.min(subtotal, Math.max(0, parseFloat(document.getElementById('vrDesconto').value) || 0));
     const total = Math.round((subtotal - desconto) * 100) / 100;
     const forma = document.getElementById('vrForma').value || 'sem_taxa';
-    return { linhas, subtotal, desconto, total, forma, taxa: calcularTaxaPara(total, forma) };
+    return { linhas, exibicao, subtotal, desconto, total, forma, taxa: calcularTaxaPara(total, forma) };
 }
 
 function renderizarCarrinho() {
@@ -120,7 +170,9 @@ function renderizarCarrinho() {
     sel.innerHTML = Object.entries(TAXAS_MERCADO_PAGO).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
     sel.value = formaAtual;
     const v = montarVenda();
-    document.getElementById('vrCarrinho').innerHTML = v.linhas.length ? v.linhas.map(l => l.sku
+    document.getElementById('vrCarrinho').innerHTML = v.exibicao.length ? v.exibicao.map(l => l.kit
+        ? `<div class="vr-linha"><button onclick="mudarQtdKit(${l.kit}, -1)" aria-label="Menos">−</button><strong style="min-width:22px; text-align:center;">${l.qtd}</strong><button onclick="mudarQtdKit(${l.kit}, 1)" aria-label="Mais">+</button><span style="flex:1;">🎁 ${esc(l.nome)} <span style="color:var(--text-muted); font-size:12px;">${l.partes.map(p => `${p.qtd}x ${esc(p.item.nome)}`).join(' + ')}</span></span><span>${formatarMoeda(l.bruto)}</span></div>`
+        : l.sku
         ? `<div class="vr-linha"><button onclick="mudarQtdCarrinho('${l.sku}', -1)" aria-label="Menos">−</button><strong style="min-width:22px; text-align:center;">${l.qtd}</strong><button onclick="mudarQtdCarrinho('${l.sku}', 1)" aria-label="Mais">+</button><span style="flex:1;">${esc(l.nome)} <span style="color:var(--text-muted); font-size:12px;">${esc(l.cor)}</span></span><span>${formatarMoeda(l.bruto)}</span></div>`
         : `<div class="vr-linha"><button onclick="removerAvulso(${l.avulso})" aria-label="Remover" style="background:var(--danger);">X</button><span style="flex:1;">${esc(l.nome)} <span style="color:var(--text-muted); font-size:12px;">sem SKU</span></span><span>${formatarMoeda(l.bruto)}</span></div>`).join('')
         : '<div class="empty-state" style="padding:15px;">Toque nos produtos para montar a venda.</div>';
@@ -129,18 +181,20 @@ function renderizarCarrinho() {
 }
 
 function limparCarrinho() {
-    window.carrinho = {}; window.avulsos = [];
+    window.carrinho = {}; window.carrinhoKits = {}; window.avulsos = [];
     document.getElementById('vrDesconto').value = '0';
     renderizarVendaRapida();
 }
 
 function finalizarVendaRapida() {
     const v = montarVenda();
-    if (!v.linhas.length) { avisar('Adicione pelo menos um produto.'); return; }
+    if (!v.exibicao.length) { avisar('Adicione pelo menos um produto.'); return; }
     if (v.total <= 0) { avisar('O total da venda precisa ser maior que zero.'); return; }
-    for (const l of v.linhas) {
-        const item = l.sku && window.estoqueSalvo.find(i => i.sku === l.sku);
-        if (item && l.qtd > (Number(item.stock) || 0)) { avisar(`Estoque insuficiente: ${item.nome} tem ${item.stock} un.`); renderizarVendaRapida(); return; }
+    const baixa = {};
+    v.linhas.forEach(l => { if (l.sku) baixa[l.sku] = (baixa[l.sku] || 0) + l.qtd; });
+    for (const [sku, qtd] of Object.entries(baixa)) {
+        const item = window.estoqueSalvo.find(i => i.sku === sku);
+        if (item && qtd > (Number(item.stock) || 0)) { avisar(`Estoque insuficiente: ${item.nome} tem ${item.stock} un.`); renderizarVendaRapida(); return; }
     }
     const vendaId = Date.now(), data = obterDataLocalISO(), canal = document.getElementById('vrLocal').value.trim() || 'Feira';
     const fator = v.subtotal > 0 ? v.total / v.subtotal : 0;
@@ -154,15 +208,15 @@ function finalizarVendaRapida() {
         const id = vendaId + idx;
         const t = {
             id, data, tipo: 'entrada', categoria: 'Vendas',
-            descricao: `${canal}: ${l.qtd}x ${l.nome}${l.cor ? ` (${l.cor})` : ''}${v.desconto > 0 ? ' c/ desconto' : ''}`,
+            descricao: `${canal}: ${l.qtd}x ${l.nome}${l.cor ? ` (${l.cor})` : ''}${l.kitNome ? ` [kit ${l.kitNome}]` : ''}${v.desconto > 0 ? ' c/ desconto' : ''}`,
             valor: r.valorLiquido, valorBruto: bruto, formaPagamento: r.metodo, formaPagamentoLabel: r.label,
             taxaPercentual: r.taxaPercentual, taxaValor: r.taxaValor,
             skuVenda: l.sku || '', qtdVendida: l.sku ? l.qtd : 0, vendaId, canal
         };
         if (l.sku && typeof l.custo === 'number') { t.custoUnit = l.custo; t.custoTotal = l.custo * l.qtd; }
         updates[`caixa/${id}`] = t;
-        if (l.sku) updates[`estoque/${l.sku}/stock`] = somarNaNuvem(-l.qtd);
     });
+    Object.entries(baixa).forEach(([sku, qtd]) => { updates[`estoque/${sku}/stock`] = somarNaNuvem(-qtd); });
     gravarComTrava('btnFinalizarVenda', updates, () => {
         limparCarrinho();
         const caixa = document.getElementById('vrUltima');
@@ -260,7 +314,7 @@ function abrirRelatorio() {
     const meses = [...new Set([...window.fluxoCaixa.map(t => (t.data || '').slice(0, 7)).filter(Boolean), atual])].sort().reverse();
     const filtro = document.getElementById('filtroMesCaixa').value;
     const sel = document.getElementById('relMes');
-    sel.innerHTML = meses.map(m => `<option value="${m}">📅 ${nomeMes(m)}</option>`).join('');
+    sel.innerHTML = meses.map(m => `<option value="${m}">📅 ${nomeMes(m)}</option>`).join('') + (window.historicoCompleto ? '' : '<option value="__antigos">📂 Meses anteriores...</option>');
     sel.value = meses.includes(filtro) ? filtro : atual;
     renderizarRelatorio();
     document.getElementById('modalRelatorio').style.display = 'block';
@@ -282,6 +336,10 @@ function imprimirRelatorio() {
 }
 
 function renderizarRelatorio() {
+    if (document.getElementById('relMes').value === '__antigos') {
+        document.getElementById('relMes').value = obterDataLocalISO().slice(0, 7);
+        carregarHistoricoCompleto().then(() => { const atual = document.getElementById('relMes').value; abrirRelatorio(); document.getElementById('relMes').value = atual; renderizarRelatorio(); });
+    }
     const chave = document.getElementById('relMes').value;
     const ant = mesAnterior(chave), m = calcularMes(chave), p = calcularMes(ant);
     const nomeAnt = nomeMes(ant).split(' ')[0];
@@ -307,6 +365,8 @@ function renderizarRelatorio() {
         if (m.produtos[0]) destaques.push(`Produto campeão: <strong>${nomeProduto(m.produtos[0].sku)}</strong> (${m.produtos[0].qtd} un.).`);
         const maiorSaida = ordenar(m.porCategoria)[0];
         if (maiorSaida) destaques.push(`Maior despesa: <strong>${esc(maiorSaida[0])}</strong> (${formatarMoeda(maiorSaida[1])}).`);
+        const meta = Number(window.config.metaMensal) || 0, vendMes = vendasDoMes(chave);
+        if (meta > 0) destaques.push(vendMes >= meta ? `🎯 Meta de ${formatarMoeda(meta)} <strong>batida</strong> (${Math.round(vendMes / meta * 100)}%).` : `🎯 Vendas chegaram a <strong>${Math.round(vendMes / meta * 100)}%</strong> da meta de ${formatarMoeda(meta)}.`);
         if (m.taxas > 0) destaques.push(`As taxas da maquininha custaram <strong>${formatarMoeda(m.taxas)}</strong>.`);
     }
     const receber = window.encomendas.filter(e => e.etapa !== 'cancelada').reduce((s, e) => s + valorFalta(e), 0);
@@ -633,10 +693,17 @@ function renderizarCaixa() {
             const [ano, mes] = m.split('-');
             optionsHtml += `<option value="${m}" ${mesSelecionado === m ? 'selected' : ''}>${mes}/${ano}</option>`;
         });
+        if (!window.historicoCompleto) optionsHtml += '<option value="__antigos">📂 Meses anteriores...</option>';
         selectMes.innerHTML = optionsHtml;
         // Preserva explicitamente a escolha atual ao reconstruir as opções.
         selectMes.value = mesSelecionado || 'todos';
         mesSelecionado = selectMes.value || 'todos';
+        // "Meses anteriores" ou "Todos" sem o histórico completo: baixa o resto e volta a desenhar.
+        if (mesSelecionado === '__antigos' || (mesSelecionado === 'todos' && !window.historicoCompleto)) {
+            const voltarPara = mesSelecionado === '__antigos' ? (mesesDisponiveis[mesesDisponiveis.length - 1] || mesAtual) : 'todos';
+            selectMes.value = voltarPara; mesSelecionado = voltarPara;
+            carregarHistoricoCompleto().then(() => { selectMes.value = voltarPara; renderizarCaixa(); });
+        }
     }
 
     // Primeiro aplica o período para o resumo; o filtro de tipo afeta apenas a lista.
@@ -698,6 +765,10 @@ function renderizarCaixa() {
     const entradasHistorico = (window.fluxoCaixa || []).reduce((total, t) => {
         return total + (t.tipo === 'entrada' ? (Number(t.valor) || 0) : 0);
     }, 0);
+    // Com o Caixa leve, o "acumulado" é só dos meses carregados: a legenda diz isso.
+    const [aJ, mJ] = inicioJanelaCaixa().split('-');
+    document.getElementById('legendaHistorico').innerHTML = window.historicoCompleto ? 'Todo o histórico, líquido após taxas'
+        : `Desde ${mJ}/${aJ}, líquido · <a href="#" onclick="carregarHistoricoCompleto(); return false;" style="color:var(--info);">ver tudo</a>`;
     const totalHistoricoEl = document.getElementById('caixaEntradasHistorico');
     if (totalHistoricoEl) totalHistoricoEl.innerText = formatarMoeda(entradasHistorico);
 
@@ -738,7 +809,8 @@ function campoCSV(valor) {
     return /[;"\r\n]/.test(txt) ? `"${txt.replace(/"/g, '""')}"` : txt;
 }
 
-function exportarCaixaExcel() {
+async function exportarCaixaExcel() {
+    await carregarHistoricoCompleto();
     if (window.fluxoCaixa.length === 0) { avisar("Caixa vazio."); return; }
     let csv = "ID;Data;Tipo;Categoria;Descricao;Valor_Liquido;Valor_Bruto;Forma_Pagamento;Taxa_Percentual;Taxa_Valor;SKU;Quantidade;Possui_Anexo\n";
     window.fluxoCaixa.forEach(t => {
@@ -844,7 +916,8 @@ function interpretarCaixaCSV(texto) {
 function importarCaixaExcel(evento) {
     const file = evento.target.files[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
+        await carregarHistoricoCompleto(); // para achar lançamentos antigos e manter os comprovantes
         // O Excel costuma salvar CSV em Windows-1252; sem isto os acentos seriam perdidos.
         let texto;
         try { texto = new TextDecoder('utf-8', { fatal: true }).decode(e.target.result); }
@@ -862,4 +935,51 @@ function importarCaixaExcel(evento) {
             .catch(err => avisar('Erro ao importar: ' + err.message));
     };
     reader.readAsArrayBuffer(file); evento.target.value = '';
+}
+
+// --- META DO MÊS ---
+// Meta de faturamento (vendas brutas do mês atual), em configuracoes/metaMensal.
+window.editandoMeta = false;
+
+function vendasDoMes(chave) {
+    return window.fluxoCaixa.filter(t => t.tipo === 'entrada' && t.categoria === 'Vendas' && (t.data || '').startsWith(chave))
+        .reduce((s, t) => s + (Number(t.valorBruto ?? t.valor) || 0), 0);
+}
+
+function renderizarMeta() {
+    const card = document.getElementById('cardMeta');
+    if (!card || window.modoAjudante) return;
+    const meta = Number(window.config.metaMensal) || 0;
+    const hoje = new Date(), chave = obterDataLocalISO().slice(0, 7);
+    const nomeDoMes = hoje.toLocaleDateString('pt-BR', { month: 'long' });
+    if (!meta || window.editandoMeta) {
+        card.innerHTML = `<h2>🎯 Meta de ${nomeDoMes}</h2>
+            <p style="color:var(--text-muted); font-size:13px; margin-top:0;">Quanto você quer vender por mês? O sistema mostra o quanto já foi e quanto falta por dia.</p>
+            <div style="display:flex; gap:8px;"><input type="number" inputmode="decimal" id="metaValor" step="50" min="0" placeholder="Ex: 3000" value="${meta || ''}" style="flex:1;">
+            <button class="btn-salvar" id="btnSalvarMeta" style="width:auto; margin:0; padding:0 18px;" onclick="salvarMeta()">💾 Salvar</button>
+            ${meta ? '<button class="btn-backup" style="flex:0 0 auto; width:auto;" onclick="window.editandoMeta=false; renderizarMeta()">Cancelar</button>' : ''}</div>`;
+        return;
+    }
+    const vendido = vendasDoMes(chave), pct = Math.min(100, vendido / meta * 100), falta = Math.max(0, meta - vendido);
+    const diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate(), dia = hoje.getDate();
+    const diasRestantes = diasNoMes - dia + 1, ritmo = vendido / dia * diasNoMes;
+    const cor = pct >= 100 ? 'var(--success)' : (ritmo >= meta ? 'var(--success)' : (ritmo >= meta * 0.8 ? 'var(--warning)' : 'var(--accent)'));
+    const frase = pct >= 100
+        ? `🎉 <strong>Meta batida!</strong> Você passou ${formatarMoeda(vendido - meta)} da meta.`
+        : `Faltam <strong>${formatarMoeda(falta)}</strong> em ${diasRestantes} dia(s): cerca de <strong>${formatarMoeda(falta / diasRestantes)} por dia</strong>.<br>No ritmo atual, o mês fecha em <strong style="color:${cor};">${formatarMoeda(ritmo)}</strong>${ritmo >= meta ? ' — dentro da meta 👍' : ` (${Math.round(ritmo / meta * 100)}% da meta)`}.`;
+    card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <h2 style="border:none; margin:0; padding:0;">🎯 Meta de ${nomeDoMes}</h2>
+            <button class="btn-backup" style="flex:0 0 auto; width:auto; padding:6px 10px;" onclick="window.editandoMeta=true; renderizarMeta()" aria-label="Mudar a meta">✏️ Mudar</button></div>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin:12px 0 6px;"><span>Vendido: <strong>${formatarMoeda(vendido)}</strong></span><span>Meta: <strong>${formatarMoeda(meta)}</strong></span></div>
+        <div class="barra-meta" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%; background:${cor};"></div><span>${Math.round(pct)}%</span></div>
+        <p style="font-size:13px; margin:10px 0 0; line-height:1.6;">${frase}</p>`;
+}
+
+function salvarMeta() {
+    const v = parseFloat(document.getElementById('metaValor').value);
+    if (isNaN(v) || v < 0) { avisar('Informe um valor de meta válido.'); return; }
+    gravarComTrava('btnSalvarMeta', { 'configuracoes/metaMensal': v }, () => {
+        window.editandoMeta = false; window.config.metaMensal = v; renderizarMeta();
+        avisar(v ? 'Meta salva!' : 'Meta removida.');
+    });
 }

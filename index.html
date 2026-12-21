@@ -360,6 +360,15 @@
                             <input type="number" inputmode="numeric" id="estQtd" value="1" min="0">
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label>Foto do produto (aparece na Venda rápida)</label>
+                        <div class="campo-foto">
+                            <img id="estFotoPrevia" alt="" style="display:none; width:52px; height:52px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
+                            <input type="file" id="estFoto" accept="image/*" onchange="processarFotoEstoque(event)">
+                            <label for="estFoto" class="btn-foto">📷 Tirar ou escolher foto</label>
+                            <span class="foto-nome" id="estFotoNome">Nenhuma foto escolhida</span>
+                        </div>
+                    </div>
                     <button class="btn-salvar" id="btnSalvarVariante" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
                     <button class="btn-cancelar" id="btnCancelarVariante" onclick="cancelarEdicaoVariante()">❌ Cancelar Edição</button>
                 </div>
@@ -426,10 +435,26 @@
                 <p style="color:var(--text-muted); font-size:12px; margin-bottom:0;">Na aba Fila, toque em ✅ quando terminar uma impressão para descontar o filamento usado.</p>
             </div>
 
+            <div class="card" style="margin-top:20px;" id="cardKits">
+                <h2 id="tituloKit">🎁 Kits e combos</h2>
+                <p style="color:var(--text-muted); font-size:13px; margin-top:0;">Ex: "3 chaveiros por R$ 20" ou "Dragão + base". O kit aparece na Venda rápida; ao vender, cada peça sai do estoque.</p>
+                <div class="form-row">
+                    <div class="form-group" style="flex:2;"><label for="kitNome">Nome do kit</label><input type="text" id="kitNome" placeholder="Ex: 3 chaveiros"></div>
+                    <div class="form-group"><label for="kitPreco">Preço do kit (R$)</label><input type="number" inputmode="decimal" id="kitPreco" step="0.01" min="0"></div>
+                </div>
+                <div id="kitItens"></div>
+                <button class="btn-backup" onclick="adicionarLinhaKit()" style="width:100%; margin-bottom:10px;">➕ Adicionar produto ao kit</button>
+                <div id="kitResumo" style="font-size:13px; color:var(--text-muted); margin-bottom:10px;"></div>
+                <button class="btn-salvar" id="btnSalvarKit" onclick="salvarKit()">💾 Salvar kit</button>
+                <button class="btn-cancelar" id="btnCancelarKit" onclick="cancelarEdicaoKit()">❌ Cancelar Edição</button>
+                <div id="listaKits" style="margin-top:14px;"></div>
+            </div>
+
             <div class="card" style="margin-top:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
                     <div>
                         <h2 style="border:none; margin:0; padding:0;">🏆 Ranking de Vendas</h2>
+                        <div id="avisoHistoricoRanking"></div>
                         <p style="color:var(--text-muted); font-size:12px; margin:5px 0 0;">Baseado nas vendas lançadas no Caixa e vinculadas a um SKU. Lucro = valor líquido − custo de produção (* = estimado pelo custo atual).</p>
                     </div>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -517,12 +542,13 @@
                 </div>
             </details>
             <div class="so-dono">
+            <div class="card" id="cardMeta" style="margin-bottom:20px;"></div>
 
             <div class="caixa-resumo-grid">
                 <div class="caixa-card"><h3 id="rotuloEntradasCaixa">Entradas do mês</h3><div class="valor valor-entrada" id="caixaEntradas">R$ 0,00</div></div>
                 <div class="caixa-card"><h3 id="rotuloSaidasCaixa">Saídas do mês</h3><div class="valor valor-saida" id="caixaSaidas">R$ 0,00</div></div>
                 <div class="caixa-card" style="border-color: var(--accent);"><h3 id="rotuloSaldoCaixa" style="color: var(--text-main);">Saldo do mês</h3><div class="valor valor-saldo" id="caixaSaldo">R$ 0,00</div></div>
-                <div class="caixa-card" style="border-color: var(--success);"><h3>Entradas acumuladas</h3><div class="valor valor-entrada" id="caixaEntradasHistorico">R$ 0,00</div><small style="display:block; margin-top:5px; color:var(--text-muted); font-size:10px;">Todo o histórico, líquido após taxas</small></div>
+                <div class="caixa-card" style="border-color: var(--success);"><h3>Entradas acumuladas</h3><div class="valor valor-entrada" id="caixaEntradasHistorico">R$ 0,00</div><small id="legendaHistorico" style="display:block; margin-top:5px; color:var(--text-muted); font-size:10px;">Todo o histórico, líquido após taxas</small></div>
             </div>
             <div class="caixa-grafico-container"><canvas id="graficoCaixa"></canvas></div>
             <button class="btn-salvar" onclick="abrirRelatorio()" style="margin:-4px 0 20px;">📊 Ver relatório do mês (para salvar em PDF)</button>
