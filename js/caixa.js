@@ -161,7 +161,7 @@ function finalizarVendaRapida() {
         };
         if (l.sku && typeof l.custo === 'number') { t.custoUnit = l.custo; t.custoTotal = l.custo * l.qtd; }
         updates[`caixa/${id}`] = t;
-        if (l.sku) updates[`estoque/${l.sku}/stock`] = (Number(window.estoqueSalvo.find(i => i.sku === l.sku).stock) || 0) - l.qtd;
+        if (l.sku) updates[`estoque/${l.sku}/stock`] = somarNaNuvem(-l.qtd);
     });
     gravarComTrava('btnFinalizarVenda', updates, () => {
         limparCarrinho();
@@ -183,7 +183,7 @@ function desfazerVenda(vendaId) {
     });
     Object.entries(devolver).forEach(([sku, qtd]) => {
         const item = window.estoqueSalvo.find(i => i.sku === sku);
-        if (item) updates[`estoque/${sku}/stock`] = (Number(item.stock) || 0) + qtd;
+        if (item) updates[`estoque/${sku}/stock`] = somarNaNuvem(qtd);
     });
     db.ref().update(updates).then(() => { document.getElementById('vrUltima').style.display = 'none'; })
         .catch(err => avisar('Erro ao desfazer: ' + err.message));
@@ -474,23 +474,22 @@ function calcularAtualizacoesEstoqueCaixa(original, novoSku, novaQtd) {
     const antigoSku = original?.skuVenda || '';
     const antigaQtd = parseInt(original?.qtdVendida) || 0;
 
-    const stocks = {};
+    const stocks = {}, variacao = {};
     window.estoqueSalvo.forEach(i => stocks[i.sku] = Number(i.stock) || 0);
 
     if (antigoSku && antigaQtd > 0 && stocks[antigoSku] !== undefined) {
         stocks[antigoSku] += antigaQtd;
-        updates[`estoque/${antigoSku}/stock`] = stocks[antigoSku];
+        variacao[antigoSku] = (variacao[antigoSku] || 0) + antigaQtd;
     }
 
     // Produto já excluído do estoque: permite editar a venda antiga, sem baixa.
-    if (novoSku && novoSku === antigoSku && stocks[novoSku] === undefined) return updates;
-
-    if (novoSku && novaQtd > 0) {
+    if (!(novoSku && novoSku === antigoSku && stocks[novoSku] === undefined) && novoSku && novaQtd > 0) {
         if (stocks[novoSku] === undefined) throw new Error(`SKU ${novoSku} não encontrado no estoque.`);
         if (stocks[novoSku] < novaQtd) throw new Error(`Estoque insuficiente para o SKU ${novoSku}! Disponível após ajuste: ${stocks[novoSku]} un.`);
-        stocks[novoSku] -= novaQtd;
-        updates[`estoque/${novoSku}/stock`] = stocks[novoSku];
+        variacao[novoSku] = (variacao[novoSku] || 0) - novaQtd;
     }
+    // Grava só a diferença (somada na nuvem).
+    Object.entries(variacao).forEach(([sku, d]) => { if (d) updates[`estoque/${sku}/stock`] = somarNaNuvem(d); });
     return updates;
 }
 
