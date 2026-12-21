@@ -1,13 +1,14 @@
 // Guarda os arquivos do sistema no aparelho, para abrir rápido e funcionar como app.
 // Os DADOS não passam por aqui: continuam indo direto para o Firebase.
 // Ao mudar a lista abaixo, aumente o número da versão.
-const VERSAO = 'cia-3d-v1';
+const VERSAO = 'cia-3d-v2';
 
 const ARQUIVOS_DO_SITE = [
     './',
     'index.html',
     'manifest.webmanifest',
     'wmremove-transformed__3_-removebg-preview.png',
+    'logo-claro.png',
     'icon-192.png',
     'icon-512.png'
 ];
