@@ -21,6 +21,7 @@
     
     <style>
         :root {
+            color-scheme: dark;
             --bg-color: #121212;
             --panel-bg: #1e1e1e;
             --accent: #ff6b00; 
@@ -56,7 +57,7 @@
 
         .main-container { max-width: 1050px; width: 100%; display: none; }
         .header-title { text-align: center; margin-bottom: 20px; }
-        .logo-img { max-width: 180px; height: auto; display: block; margin: 0 auto; }
+        .logo-img { max-width: 120px; height: auto; display: block; margin: 0 auto; }
         .header-title p { color: var(--text-muted); margin-top: 5px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
 
         .tab-nav { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
@@ -122,7 +123,8 @@
         @media(min-width: 600px) { .backup-controls { width: auto; } }
         
         .btn-backup { background-color: #333; color: white; border: 1px solid var(--border); padding: 8px 10px; font-size: 13px; border-radius: 6px; cursor: pointer; flex: 1; text-align: center; }
-        .btn-backup.import { background-color: var(--info); border-color: var(--info); }
+        .btn-backup.import { background-color: #333; border-color: var(--border); }
+        .btn-backup.principal { background-color: var(--accent); border-color: var(--accent); font-weight: bold; }
         .btn-backup.excel { background-color: #107c41; border-color: #107c41; }
         
         .search-container { margin-bottom: 20px; width: 100%; }
@@ -142,8 +144,8 @@
         .via-minitag.green { background-color: var(--success); }
 
         .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-        .btn-editar { background-color: transparent; color: var(--warning); border: 1px solid var(--warning); padding: 6px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; transition: 0.3s; }
-        .btn-editar:hover { background-color: var(--warning); color: #000; }
+        .btn-editar { background-color: transparent; color: #ddd; border: 1px solid #666; padding: 6px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; transition: 0.3s; }
+        .btn-editar:hover { background-color: #444; color: #fff; }
         .btn-excluir { background-color: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 6px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; transition: 0.3s; }
         .btn-excluir:hover { background-color: var(--danger); color: white; }
         .empty-state { grid-column: 1 / -1; text-align: center; padding: 25px; color: var(--text-muted); background-color: var(--panel-bg); border-radius: 8px; border: 1px dashed var(--border); font-size: 14px; }
@@ -153,7 +155,7 @@
         table.batch-table th, table.batch-table td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
         table.batch-table th { color: var(--text-main); background: #333; }
         .btn-remove-fila { background: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-        .btn-doc { background: var(--info); color: white; border: none; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s;}
+        .btn-doc { background: #444; color: white; border: none; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s;}
         
         .fila-totais { background: #181818; padding: 15px; border: 2px solid var(--accent); border-radius: 8px; text-align: right; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
         .fila-totais h3 { margin: 0; color: white; font-size: 20px; }
@@ -183,6 +185,17 @@
         .aviso.atencao { border-left-color:var(--warning); }
         .aviso small { display:block; color:#999; font-size:11px; margin-top:4px; }
         @keyframes avisoEntra { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+        .campo-foto { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .campo-foto input[type="file"] { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+        .btn-foto { display:inline-flex; align-items:center; gap:6px; background:#333; border:1px solid #555; color:#fff; padding:11px 14px; border-radius:8px; font-size:14px; font-weight:bold; cursor:pointer; min-height:44px; box-sizing:border-box; }
+        .campo-foto input[type="file"]:focus-visible + .btn-foto { outline:2px solid var(--accent); }
+        .foto-nome { font-size:12px; color:var(--text-muted); flex:1; min-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .mais-opcoes { border:1px dashed #4a4a4a; border-radius:10px; padding:10px 12px; margin-bottom:12px; }
+        .mais-opcoes > summary { cursor:pointer; color:var(--accent); font-weight:bold; font-size:14px; list-style:none; }
+        .mais-opcoes > summary::-webkit-details-marker { display:none; }
+        .mais-opcoes > summary::before { content:'➕ '; }
+        .mais-opcoes[open] > summary::before { content:'➖ '; }
+        .mais-opcoes[open] > summary { margin-bottom:10px; }
         .modal-caixa { max-height:90vh; overflow-y:auto; background:#1e1e1e; padding:18px; border-radius:10px; width:100%; max-width:400px; border:1px solid var(--accent); box-sizing:border-box; }
         #vrBox > summary { cursor:pointer; list-style:none; font-size:17px; font-weight:bold; color:var(--accent); }
         #vrBox > summary::-webkit-details-marker { display:none; }
@@ -208,6 +221,13 @@
         .help-section h3 { color: var(--info); margin-top: 0; margin-bottom: 8px; font-size: 15px; }
         .formula-box { background: #2a2a2a; padding: 10px; font-family: monospace; border-left: 4px solid var(--accent); margin-top: 8px; border-radius: 0 4px 4px 0; color: #eee; font-size: 13px; overflow-x: auto;}
         
+        #barraPreco { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1002; background:rgba(18,18,18,.97); border-top:2px solid var(--accent); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); align-items:center; gap:12px; cursor:pointer; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); box-shadow:0 -6px 18px rgba(0,0,0,.45); }
+        #barraPreco small { display:block; color:var(--text-muted); font-size:11px; }
+        #barraPreco strong { font-size:17px; }
+        #barraPreco .via-badge { margin:0; font-size:12px; padding:5px 10px; }
+        body.com-barra #btnMenu { bottom:calc(76px + env(safe-area-inset-bottom)); }
+        body.com-barra #avisos { bottom:calc(136px + env(safe-area-inset-bottom)); }
+        body.com-barra .status-nuvem { display:none; }
         #btnMenu { position:fixed; left:12px; bottom:max(12px, env(safe-area-inset-bottom)); z-index:1001; display:none; background:var(--accent); color:#fff; border:none; border-radius:24px; padding:12px 16px; font-weight:bold; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.5); cursor:pointer; }
         body { padding-bottom: 70px !important; }
         .dica { background:#132132; border:1px solid #27527d; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:13px; color:#d6e8ff; line-height:1.55; }
@@ -353,8 +373,8 @@ body { overflow-x: hidden; }
     }
 
     .logo-img {
-        max-width: 145px;
-        max-height: 54px;
+        max-width: 96px;
+        max-height: 80px;
         object-fit: contain;
     }
 
@@ -581,6 +601,27 @@ body { overflow-x: hidden; }
     }
 }
 
+/* Tabelas viram cartões no celular: cada linha é um cartão e cada coluna vira "Rótulo: valor".
+   Os rótulos (data-label) são copiados do cabeçalho pela função rotularTabelas(). */
+@media (max-width: 768px) {
+    .table-responsive { overflow: visible; }
+    table.batch-table { min-width: 0 !important; font-size: 14px; border-radius: 0; overflow: visible; }
+    table.batch-table thead { display: none; }
+    table.batch-table, table.batch-table tbody, table.batch-table tr, table.batch-table td { display: block; width: 100%; box-sizing: border-box; }
+    table.batch-table tbody tr { background: #1b1b1b; border: 1px solid #333; border-radius: 10px; margin-bottom: 10px; padding: 6px 12px; }
+    table.batch-table tbody tr td,
+    table.batch-table tbody tr:nth-child(even) td,
+    table.batch-table tbody tr:hover td { background: transparent; border: none; border-bottom: 1px solid #262626; padding: 7px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right; white-space: normal; position: static; box-shadow: none; }
+    table.batch-table tbody tr td:last-child { border-bottom: none; }
+    table.batch-table tbody tr td:first-child { background: transparent; position: static; box-shadow: none; }
+    table.batch-table tbody tr td { justify-content: flex-end; flex-wrap: wrap; }
+    table.batch-table td::before { content: attr(data-label); color: var(--text-muted); font-size: 12px; text-align: left; font-weight: normal; flex-shrink: 0; margin-right: auto; }
+    table.batch-table td[colspan] { display: block; text-align: center; }
+    table.batch-table td[colspan]::before, table.batch-table td.sem-rotulo::before { content: none; }
+    table.batch-table tbody tr td.vazio { display: none !important; }
+    table.batch-table tbody tr td:first-child { font-size: 15px; font-weight: bold; }
+}
+
 @media (min-width: 480px) and (max-width: 768px) {
     .tab-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .tab-nav .tab-btn { font-size: 11.5px; }
@@ -662,7 +703,7 @@ body { overflow-x: hidden; }
     <!-- TELA DE LOGIN -->
     <div id="telaLogin" class="no-print" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-color); z-index: 9999; display: flex; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
         <div class="card" style="width: 100%; max-width: 380px; text-align: center;">
-            <img src="wmremove-transformed__3_-removebg-preview.png" alt="CiA Collectibles 3D Logo" style="max-width: 150px; margin: 0 auto 15px auto; display: block;">
+            <img src="logo-claro.png" alt="CiA Collectibles 3D" style="max-width: 130px; margin: 0 auto 15px auto; display: block;">
             <h2 style="border: none; text-align: center; margin-bottom: 15px; color: var(--accent);">Painel Restrito</h2>
             <div class="form-group" style="text-align: left;">
                 <label>E-mail de Acesso</label>
@@ -755,7 +796,7 @@ body { overflow-x: hidden; }
         </div>
 
         <div class="header-title">
-            <img src="wmremove-transformed__3_-removebg-preview.png" alt="CiA Collectibles 3D Logo" class="logo-img">
+            <img src="logo-claro.png" alt="CiA Collectibles 3D" class="logo-img">
             <p>Sistema Integrado de Gestão</p>
         </div>
 
@@ -763,7 +804,7 @@ body { overflow-x: hidden; }
 
         <div id="avisoBackup" style="display:none; background:#10233a; border:1px solid var(--info); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13px; align-items:center; gap:10px; flex-wrap:wrap;">
             <span id="textoAvisoBackup" style="flex:1; min-width:180px;"></span>
-            <button class="btn-backup import" style="flex:none;" onclick="exportarBackup()">💾 Fazer backup agora</button>
+            <button class="btn-backup principal" style="flex:none;" onclick="exportarBackup()">💾 Fazer backup agora</button>
             <button class="btn-backup" style="flex:none;" onclick="adiarBackup()">Depois</button>
         </div>
 
@@ -791,7 +832,11 @@ body { overflow-x: hidden; }
                 </div>
                 <div class="form-group">
                     <label>Foto de Referência (Opcional)</label>
-                    <input type="file" id="fotoPeca" accept="image/*" onchange="processarImagem(event)">
+                    <div class="campo-foto">
+                        <input type="file" id="fotoPeca" accept="image/*" onchange="processarImagem(event)">
+                        <label for="fotoPeca" class="btn-foto">📷 Tirar ou escolher foto</label>
+                        <span class="foto-nome" id="fotoPecaNome">Nenhuma foto escolhida</span>
+                    </div>
                     <div id="avisoImagem" style="display:none; color: var(--warning); font-size: 12px; margin-top: 6px;">
                         ⚠️ Imagem já salva. Envie outra para substituir.
                     </div>
@@ -839,27 +884,29 @@ body { overflow-x: hidden; }
                     </div>
                 </div>
 
-                <h2>4. Atacado e Estratégia</h2>
-                <div class="form-row" style="background-color: #2a2a2a; padding: 12px; border-radius: 8px; border: 1px solid var(--accent); margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label style="color: var(--accent); font-weight: bold;">Qtd. Lote</label>
-                        <input type="number" inputmode="numeric" id="qtdLote" value="1" min="1" oninput="calcular()" style="background-color: #1e1e1e;">
-                    </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label style="color: var(--accent); font-weight: bold;">Desc. Atacado (%)</label>
-                        <input type="number" inputmode="numeric" id="descontoLote" value="0" min="0" max="100" oninput="calcular()" style="background-color: #1e1e1e;">
-                    </div>
-                </div>
-
+                <h2>4. Preço de Venda</h2>
                 <div class="form-group">
-                    <label>Multiplicador de Venda</label>
+                    <label for="multiplicador">Tipo de acabamento (multiplicador)</label>
                     <select id="multiplicador" onchange="calcular()">
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Taxas Extras (Design, etc) - R$</label>
-                    <input type="number" inputmode="decimal" id="taxaExtra" placeholder="Ex: 57.00" value="0" oninput="calcular()">
-                </div>
+                <details class="mais-opcoes" id="maisOpcoesPeca">
+                    <summary>Mais opções: lote, desconto de atacado e taxas extras</summary>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="qtdLote">Quantidade de peças (lote)</label>
+                            <input type="number" inputmode="numeric" id="qtdLote" value="1" min="1" oninput="calcular()">
+                        </div>
+                        <div class="form-group">
+                            <label for="descontoLote">Desconto de atacado (%)</label>
+                            <input type="number" inputmode="numeric" id="descontoLote" value="0" min="0" max="100" oninput="calcular()">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="taxaExtra">Taxas extras (modelagem, design...) - R$</label>
+                        <input type="number" inputmode="decimal" id="taxaExtra" placeholder="Ex: 57.00" value="0" oninput="calcular()">
+                    </div>
+                </details>
             </div>
 
             <!-- Painel de Resultados -->
@@ -1049,9 +1096,9 @@ body { overflow-x: hidden; }
                 </div>
                 <div id="containerFilas"></div>
                 <div class="fila-totais" style="margin-top: 15px;">
-                    <button class="btn-pdf" onclick="gerarPDF()">🖨️ Gerar PDF</button>
+                    <button class="btn-pdf" onclick="gerarPDF()" style="background:#3a3a3a; color:#fff;">🖨️ Gerar PDF</button>
                     <button class="btn-pdf" onclick="enviarWhatsApp()" style="background:#25d366; color:#000;">📲 Enviar no WhatsApp</button>
-                    <button class="btn-pdf" onclick="criarEncomendaDaFila()" style="background:var(--info); color:#fff;">🤝 Criar encomenda</button>
+                    <button class="btn-pdf" onclick="criarEncomendaDaFila()" style="background:var(--accent); color:#fff;">🤝 Criar encomenda</button>
                     <button class="btn-excluir" onclick="limparFila()" style="padding:10px 16px;">🗑️ Limpar Fila</button>
                     <h3 id="textoTotalFila" style="font-size: 16px;">Total Geral: <span>R$ 0,00</span></h3>
                 </div>
@@ -1082,7 +1129,7 @@ body { overflow-x: hidden; }
                         </div>
                         <div class="form-group"><label for="vrLocal">Local da venda</label><input type="text" id="vrLocal" value="Feira" onchange="lembrarLocalVenda()"></div>
                         <div id="vrTotal" style="font-size:20px; font-weight:bold; text-align:right; margin:8px 0;"></div>
-                        <button class="btn-salvar" id="btnFinalizarVenda" onclick="finalizarVendaRapida()" style="background:var(--success);">✅ Finalizar venda</button>
+                        <button class="btn-salvar" id="btnFinalizarVenda" onclick="finalizarVendaRapida()">✅ Finalizar venda</button>
                         <div id="vrUltima" style="display:none; margin-top:10px; background:#10301f; border:1px solid var(--success); border-radius:8px; padding:10px; font-size:13px;"></div>
                     </div>
                 </div>
@@ -1118,9 +1165,10 @@ body { overflow-x: hidden; }
                     </div>
                 </div>
 
-                <!-- Seção de Venda Integrada ao Estoque via SKU -->
-                <div style="background: #252525; padding: 12px; border-radius: 8px; border: 1px dashed var(--accent); margin-bottom: 12px;">
-                    <label style="color: var(--accent); font-weight: bold; margin-bottom: 8px;">Integração com Estoque (Opcional para Baixa Automática)</label>
+                <!-- Venda de produto do estoque (opcional): dá baixa automática -->
+                <details class="mais-opcoes" id="maisOpcoesCaixa">
+                    <summary>Vender produto do estoque (baixa automática)</summary>
+                    <p style="color:var(--text-muted); font-size:12px; margin:0 0 8px;">Para vender na feira ou no balcão, prefira a 🛒 Venda rápida no topo desta aba.</p>
                     <div class="form-row">
                         <div class="form-group">
                             <label>Digitar SKU (4 dígitos) ou Selecionar</label>
@@ -1136,7 +1184,7 @@ body { overflow-x: hidden; }
                             <input type="number" inputmode="numeric" id="vendaQtd" value="1" min="1" oninput="calcularTotalVendaSKU()">
                         </div>
                     </div>
-                </div>
+                </details>
 
                 <div class="form-row">
                     <div class="form-group" style="flex: 2;"><label>Descrição</label><input type="text" id="caixaDesc" placeholder="Ex: Venda Lote Pateta"></div>
@@ -1160,9 +1208,13 @@ body { overflow-x: hidden; }
                 </div>
                 <div class="form-group" style="margin-top: 8px;">
                     <label>Comprovante / NF (Opcional)</label>
-                    <input type="file" id="caixaAnexo" accept="image/*" onchange="processarAnexoCaixa(event)">
+                    <div class="campo-foto">
+                        <input type="file" id="caixaAnexo" accept="image/*" onchange="processarAnexoCaixa(event)">
+                        <label for="caixaAnexo" class="btn-foto">📷 Foto do comprovante</label>
+                        <span class="foto-nome" id="caixaAnexoNome">Nenhuma foto escolhida</span>
+                    </div>
                 </div>
-                <button class="btn-salvar" id="btnSalvarCaixa" style="background-color: var(--info); margin-top: 12px;" onclick="adicionarCaixa()">Salvar Lançamento & Dar Baixa no Estoque</button>
+                <button class="btn-salvar" id="btnSalvarCaixa" style="margin-top: 12px;" onclick="adicionarCaixa()">💾 Salvar lançamento</button>
                 <button class="btn-cancelar" id="btnCancelarEdicaoCaixa" onclick="cancelarEdicaoCaixa()">❌ Cancelar Edição</button>
             </div>
 
@@ -1681,8 +1733,19 @@ body { overflow-x: hidden; }
         }
 
         // Lê a foto do campo. Se outra foto for escolhida antes de terminar, vale a última.
+        // Mostra o nome da foto ao lado do botão 📷 (o campo de arquivo do navegador fica escondido).
+        function atualizarNomeArquivo(id) {
+            const campo = document.getElementById(id), nome = document.getElementById(id + 'Nome');
+            if (!nome) return;
+            const f = campo.files[0];
+            nome.textContent = f ? `✅ ${f.name}` : 'Nenhuma foto escolhida';
+            nome.style.color = f ? 'var(--success)' : '';
+        }
+        function limparArquivo(id) { document.getElementById(id).value = ''; atualizarNomeArquivo(id); }
+
         async function carregarFotoDoCampo(evento, maximo, guardar) {
             const campo = evento.target, file = campo.files[0];
+            atualizarNomeArquivo(campo.id);
             guardar(null);
             if (!file) return;
             window.fotosProcessando++;
@@ -1690,7 +1753,7 @@ body { overflow-x: hidden; }
                 const dados = await reduzirImagem(file, maximo);
                 if (campo.files[0] === file) guardar(dados);
             } catch (_) {
-                if (campo.files[0] === file) campo.value = '';
+                if (campo.files[0] === file) limparArquivo(campo.id);
                 avisar('Não foi possível ler esta foto. Use uma imagem JPG ou PNG.');
             } finally { window.fotosProcessando--; }
         }
@@ -1960,6 +2023,50 @@ body { overflow-x: hidden; }
             });
         });
 
+        // Barra fixa com preço e lucro na Nova Peça (celular), enquanto o "Resumo" estiver fora da tela.
+        function atualizarBarraPreco() {
+            const barra = document.getElementById('barraPreco');
+            const resumo = document.querySelector('#tab-orcamento .results');
+            const v = window.valoresAtuais || {};
+            const temDados = (parseFloat(document.getElementById('peso').value) || 0) > 0 || (parseFloat(document.getElementById('horas').value) || 0) + (parseFloat(document.getElementById('minutos').value) || 0) > 0;
+            const r = resumo.getBoundingClientRect();
+            const mostrar = window.matchMedia('(max-width: 768px)').matches
+                && document.getElementById('tab-orcamento').style.display === 'grid'
+                && document.querySelector('.main-container').style.display === 'block'
+                && temDados && !(r.top < window.innerHeight - 70 && r.bottom > 0);
+            barra.style.display = mostrar ? 'flex' : 'none';
+            document.body.classList.toggle('com-barra', mostrar);
+            if (!mostrar) return;
+            document.getElementById('bpPreco').textContent = v.valorFinal || 'R$ 0,00';
+            document.getElementById('bpLucro').textContent = v.lucro || 'R$ 0,00';
+            const via = document.getElementById('bpVia');
+            via.className = 'via-badge via-' + (v.statusVia || 'gray');
+            via.textContent = ({ red: '🔴 Baixa', yellow: '🟡 Padrão', green: '🟢 Alta' })[v.statusVia] || '—';
+        }
+        window.addEventListener('scroll', atualizarBarraPreco, { passive: true });
+        window.addEventListener('resize', atualizarBarraPreco);
+
+        function verResumo() { document.querySelector('#tab-orcamento .results').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+        // Copia o título de cada coluna para as células (usado no modo cartão do celular)
+        // e esconde campos vazios ("-") para os cartões ficarem curtos.
+        function rotularTabelas() {
+            document.querySelectorAll('table.batch-table').forEach(tabela => {
+                const titulos = [...tabela.querySelectorAll('thead th')].map(th => th.textContent.trim());
+                tabela.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+                    if (td.dataset.label === undefined) td.dataset.label = titulos[i] || '';
+                    if (!titulos[i] || titulos[i] === '#') td.classList.add('sem-rotulo');
+                    td.classList.toggle('vazio', td.textContent.trim() === '-');
+                }));
+            });
+        }
+        let rotulando = false;
+        new MutationObserver(() => {
+            if (rotulando) return;
+            rotulando = true;
+            requestAnimationFrame(() => { rotularTabelas(); rotulando = false; });
+        }).observe(document.querySelector('.main-container'), { childList: true, subtree: true });
+
         function voltarAoMenu() { document.querySelector('.tab-nav').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
         function abrirAba(abaId) {
@@ -1971,6 +2078,7 @@ body { overflow-x: hidden; }
             if (abaId === 'tab-orcamento') { document.getElementById(abaId).style.display = 'grid'; } 
             else { document.getElementById(abaId).style.display = 'block'; }
             document.getElementById('btn-' + abaId).classList.add('active');
+            atualizarBarraPreco();
             if (abaId === 'tab-encomendas') renderizarEncomendas();
             if (abaId === 'tab-caixa') {
                 const campoDataCaixa = document.getElementById('caixaData');
@@ -2114,9 +2222,9 @@ body { overflow-x: hidden; }
                         <td>${formatarMoeda(i.preco)}${typeof i.custo === 'number' ? `<div style="font-size:11px; color:var(--text-muted);">Custo ${formatarMoeda(i.custo)}${i.preco > 0 ? ` · Margem ${Math.round((i.preco - i.custo) / i.preco * 100)}%` : ''}</div>` : ''}</td>
                         <td><span style="font-size:16px; font-weight:bold; color:${i.stock <= 0 ? 'var(--danger)' : (i.stock <= window.config.estoqueMinimo ? 'var(--warning)' : 'var(--success)')};">${i.stock} un.</span></td>
                         <td style="text-align:center;">
-                            <button onclick="ajustarEstoque('${i.sku}', 1)" style="background:var(--success); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
-                            <button onclick="ajustarEstoque('${i.sku}', -1)" style="background:var(--warning); color:#000; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">-</button>
-                            <button onclick="editarVariante('${i.sku}')" aria-label="Editar produto" style="background:var(--info); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">✏️</button>
+                            <button onclick="ajustarEstoque('${i.sku}', 1)" aria-label="Somar uma unidade" style="background:#444; color:white; min-width:34px; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
+                            <button onclick="ajustarEstoque('${i.sku}', -1)" aria-label="Tirar uma unidade" style="background:#444; color:white; min-width:34px; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">-</button>
+                            <button onclick="editarVariante('${i.sku}')" aria-label="Editar produto" style="background:#444; color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">✏️</button>
                             <button onclick="excluirVariante('${i.sku}')" style="background:var(--danger); color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer;">🗑️</button>
                         </td>
                     </tr>
@@ -2421,6 +2529,7 @@ body { overflow-x: hidden; }
                 statusVia: statusVia, tagVia: tagVia, maquinaNome: nomeMaquina, qtdLote: qtdLote,
                 raw: { peso: document.getElementById('peso').value, horas: document.getElementById('horas').value, minutos: document.getElementById('minutos').value, precoFilamento: document.getElementById('precoFilamento').value, impressora: String(impressora.valor), impressoraId: impressora.id, multiplicador: document.getElementById('multiplicador').value, taxaExtra: document.getElementById('taxaExtra').value, altoRisco: document.getElementById('altoRisco').checked, qtdLote: document.getElementById('qtdLote').value, descontoLote: document.getElementById('descontoLote').value }
             };
+            atualizarBarraPreco();
         }
 
         function salvarOrcamento() {
@@ -2442,7 +2551,7 @@ body { overflow-x: hidden; }
 
         function editarOrcamento(id) {
             let o = window.orcamentosSalvos.find(x => x.id === id); if (!o) return;
-            window.idEditando = id; document.getElementById('nomePeca').value = o.nome; window.imagemBase64Atual = null; document.getElementById('fotoPeca').value = '';
+            window.idEditando = id; document.getElementById('nomePeca').value = o.nome; window.imagemBase64Atual = null; limparArquivo('fotoPeca');
             document.getElementById('avisoImagem').style.display = (o.imagem || o.fotoEm) ? 'block' : 'none';
             if (o.dados.raw) {
                 document.getElementById('precoFilamento').value = o.dados.raw.precoFilamento; document.getElementById('peso').value = o.dados.raw.peso; document.getElementById('horas').value = o.dados.raw.horas; document.getElementById('minutos').value = o.dados.raw.minutos; garantirOpcao(document.getElementById('multiplicador'), o.dados.raw.multiplicador, `${o.dados.raw.multiplicador}x - (removido dos Ajustes)`); document.getElementById('taxaExtra').value = o.dados.raw.taxaExtra; document.getElementById('altoRisco').checked = o.dados.raw.altoRisco;
@@ -2451,15 +2560,17 @@ body { overflow-x: hidden; }
             document.getElementById('btnSalvarGeral').innerHTML = "🔄 Atualizar"; document.getElementById('btnCancelarEdicao').style.display = "block";
             const impressora = localizarImpressora(o.dados);
             if (impressora) document.getElementById('impressora').value = impressora.id;
+            document.getElementById('maisOpcoesPeca').open = (parseInt(document.getElementById('qtdLote').value) || 1) > 1 || (parseFloat(document.getElementById('descontoLote').value) || 0) > 0 || (parseFloat(document.getElementById('taxaExtra').value) || 0) > 0;
             calcular(); abrirAba('tab-orcamento');
             if (!impressora) avisar(`A impressora "${o.dados.maquinaNome || 'deste orçamento'}" não está mais cadastrada. Escolha outra antes de atualizar.`);
         }
 
         function cancelarEdicao(voltar = true) {
-            window.idEditando = null; document.getElementById('nomePeca').value = ''; document.getElementById('fotoPeca').value = ''; document.getElementById('avisoImagem').style.display = 'none'; window.imagemBase64Atual = null;
+            window.idEditando = null; document.getElementById('nomePeca').value = ''; limparArquivo('fotoPeca'); document.getElementById('avisoImagem').style.display = 'none'; window.imagemBase64Atual = null;
             document.getElementById('btnSalvarGeral').innerHTML = "💾 Salvar na Nuvem"; document.getElementById('btnCancelarEdicao').style.display = "none";
             document.getElementById('peso').value = ''; document.getElementById('horas').value = '0'; document.getElementById('minutos').value = '0'; document.getElementById('taxaExtra').value = '0'; document.getElementById('altoRisco').checked = false;
             document.getElementById('qtdLote').value = '1'; document.getElementById('descontoLote').value = '0';
+            document.getElementById('maisOpcoesPeca').open = false;
             calcular(); if (voltar) abrirAba('tab-galeria');
         }
 
@@ -2490,7 +2601,7 @@ body { overflow-x: hidden; }
                     .catch(err => avisar('Erro ao adicionar à Fila: ' + err.message));
                 const btn = document.getElementById(`btn-fila-${o.id}`); const txt = btn.innerHTML;
                 btn.innerHTML = "✅"; btn.style.backgroundColor = "var(--success)";
-                setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--info)"; const campo = document.getElementById(`qtd-${o.id}`); if (campo) campo.value = lote; }, 1000);
+                setTimeout(() => { btn.innerHTML = txt; btn.style.backgroundColor = "var(--accent)"; const campo = document.getElementById(`qtd-${o.id}`); if (campo) campo.value = lote; }, 1000);
             }
         }
 
@@ -2554,7 +2665,7 @@ body { overflow-x: hidden; }
                     const botaoStatus = i.status === 'imprimindo'
                         ? `<button class="btn-doc" onclick="pararImpressao('${i.filaId}')" title="Voltar para aguardando" aria-label="Voltar para aguardando" style="background:#555; margin-right:4px;">⏹</button>`
                         : `<button class="btn-doc" onclick="iniciarImpressao('${i.filaId}')" title="Começar a imprimir" aria-label="Começar a imprimir" style="background:#555; margin-right:4px;">▶️</button>`;
-                    h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}<div style="font-size:11px; margin-top:2px;">${status}</div></td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td style="white-space:nowrap;">${botaoStatus}<button class="btn-doc" onclick="concluirItemFila('${i.filaId}')" title="Impresso" aria-label="Marcar como impresso" style="margin-right:4px;">✅</button><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')" aria-label="Remover da fila">X</button></td></tr>`;
+                    h += `<tr><td>${i.qtd}x</td><td>${esc(i.nome)}<div style="font-size:11px; margin-top:2px;">${status}</div></td><td>${formatarMoeda(i.valorUnit)}</td><td><strong>${formatarMoeda(i.subtotal)}</strong></td><td style="white-space:nowrap;">${botaoStatus}<button class="btn-doc" onclick="concluirItemFila('${i.filaId}')" title="Impresso" aria-label="Marcar como impresso" style="margin-right:4px; background:var(--accent);">✅</button><button class="btn-remove-fila" onclick="removerDaFila('${i.filaId}')" aria-label="Remover da fila">X</button></td></tr>`;
                 });
                 h += `</tbody></table></div><div style="padding: 12px; text-align: right; background: #1e1e1e; font-size: 14px;">Subtotal: <strong style="color: var(--accent);">${formatarMoeda(sub)}</strong></div></div>`;
                 html += h;
@@ -2613,7 +2724,7 @@ body { overflow-x: hidden; }
                     <div class="saved-detail"><span style="color:var(--text-muted)">Total pago:</span><span style="color:var(--success); font-weight:bold;">${formatarMoeda(gasto)}</span></div>
                     ${c.obs ? `<div style="font-size:12px; color:var(--text-muted); margin-top:6px;">📝 ${esc(c.obs)}</div>` : ''}
                     <div class="enc-acoes" style="grid-template-columns: repeat(3, 1fr);">
-                        <button style="background:var(--info);" onclick="novaEncomendaParaCliente(${c.id})" title="Nova encomenda">🤝 Encomenda</button>
+                        <button style="background:var(--accent);" onclick="novaEncomendaParaCliente(${c.id})" title="Nova encomenda">🤝 Encomenda</button>
                         <button style="background:#555;" onclick="editarCliente(${c.id})" aria-label="Editar cliente">✏️ Editar</button>
                         <button style="background:var(--danger);" onclick="excluirCliente(${c.id})" aria-label="Excluir cliente">🗑️</button>
                     </div>
@@ -2758,7 +2869,7 @@ body { overflow-x: hidden; }
                     <div class="saved-detail saved-total"><span>Total:</span><span style="color:var(--accent)">${formatarMoeda(Number(e.valorTotal) || 0)}</span></div>
                     <select onchange="mudarEtapa(${e.id}, this.value)" aria-label="Etapa da encomenda" style="margin-top:8px; padding:8px; font-size:14px;">${opcoes}</select>
                     <div class="enc-acoes">
-                        <button style="background:var(--success);" onclick="abrirPagamento(${e.id})" title="Registrar pagamento" aria-label="Registrar pagamento">💰</button>
+                        <button style="background:var(--accent);" onclick="abrirPagamento(${e.id})" title="Registrar pagamento" aria-label="Registrar pagamento">💰</button>
                         <button style="background:#25d366; color:#000;" onclick="whatsappEncomenda(${e.id})" title="Mensagem no WhatsApp" aria-label="Mensagem no WhatsApp">📲</button>
                         <button style="background:#555;" onclick="editarEncomenda(${e.id})" title="Editar" aria-label="Editar encomenda">✏️</button>
                         <button style="background:var(--danger);" onclick="excluirEncomenda(${e.id})" title="Excluir" aria-label="Excluir encomenda">🗑️</button>
@@ -3182,7 +3293,7 @@ body { overflow-x: hidden; }
                 const mq = o.dados.maquinaNome ? `<div class="saved-detail"><span style="color: var(--text-muted)">Máquina:</span><span>${esc(o.dados.maquinaNome)}</span></div>` : "";
                 const lblLote = o.dados.qtdLote > 1 ? `<span style="font-size:11px; color:var(--text-muted); font-weight:normal;"> (Lote c/ ${o.dados.qtdLote})</span>` : "";
                 
-                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${esc(o.nome)} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" inputmode="numeric" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--info); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#107c41; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
+                html += `<div class="saved-card">${img}<div class="saved-card-content"><h3 class="saved-title">${esc(o.nome)} ${lblLote} <span class="via-minitag ${o.dados.statusVia || 'gray'}">${o.dados.tagVia || 'N/A'}</span></h3><div class="saved-detail"><span style="color: var(--text-muted)">Data:</span><span>${o.data}</span></div>${mq}<div class="saved-detail"><span style="color: var(--text-muted)">Peso/Tempo:</span><span>${o.dados.peso}g / ${o.dados.tempo}</span></div><div class="saved-detail saved-total"><span>Valor:</span><span style="color: var(--accent)">${o.dados.valorFinal}</span></div><div style="display: flex; gap: 8px; margin-top: 10px;"><input type="number" inputmode="numeric" id="qtd-${o.id}" value="${obterQtdLote(o)}" min="1" title="Quantidade de peças" aria-label="Quantidade de peças" style="width: 60px; padding: 6px; text-align: center;"><button id="btn-fila-${o.id}" style="flex: 1; background: var(--accent); color: white; border: none; border-radius: 4px; font-weight: bold; cursor:pointer; font-size: 13px;" onclick="adicionarAFila(${o.id})">+ Fila</button></div><button onclick="exportarOrcamentoParaEstoque(${o.id})" style="margin-top:8px; width:100%; background:#3a3a3a; color:white; border:none; padding:7px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:13px;">📦 Enviar ao Estoque</button><div class="action-grid"><button class="btn-editar" onclick="editarOrcamento(${o.id})">✏️ Editar</button><button class="btn-excluir" onclick="excluirOrcamento(${o.id})">🗑️ Excluir</button></div></div></div>`;
             });
             g.innerHTML = html;
             observarFotosGaleria();
@@ -3363,12 +3474,13 @@ body { overflow-x: hidden; }
         function limparFormularioCaixa() {
             document.getElementById('caixaDesc').value = '';
             document.getElementById('caixaValor').value = '';
-            document.getElementById('caixaAnexo').value = '';
+            limparArquivo('caixaAnexo');
             document.getElementById('caixaCategoriaOutros').value = '';
             document.getElementById('caixaCategoriaOutros').style.display = 'none';
             document.getElementById('vendaSkuInput').value = '';
             document.getElementById('vendaSelectProduto').value = '';
             document.getElementById('vendaQtd').value = '1';
+            document.getElementById('maisOpcoesCaixa').open = false;
             document.getElementById('caixaPagamento').value = 'sem_taxa';
             window.anexoCaixaBase64 = null;
             atualizarResumoTaxaCaixa();
@@ -3379,7 +3491,7 @@ body { overflow-x: hidden; }
             window.transacaoCaixaOriginal = null;
             limparFormularioCaixa();
             document.getElementById('caixaData').value = obterDataLocalISO();
-            document.getElementById('btnSalvarCaixa').innerHTML = 'Salvar Lançamento & Dar Baixa no Estoque';
+            document.getElementById('btnSalvarCaixa').innerHTML = '💾 Salvar lançamento';
             document.getElementById('btnCancelarEdicaoCaixa').style.display = 'none';
         }
 
@@ -3406,7 +3518,8 @@ body { overflow-x: hidden; }
             document.getElementById('vendaSkuInput').value = t.skuVenda || '';
             document.getElementById('vendaSelectProduto').value = t.skuVenda || '';
             document.getElementById('vendaQtd').value = t.qtdVendida || 1;
-            window.anexoCaixaBase64 = null; document.getElementById('caixaAnexo').value = '';
+            document.getElementById('maisOpcoesCaixa').open = !!t.skuVenda;
+            window.anexoCaixaBase64 = null; limparArquivo('caixaAnexo');
 
             document.getElementById('btnSalvarCaixa').innerHTML = '🔄 Atualizar Lançamento';
             document.getElementById('btnCancelarEdicaoCaixa').style.display = 'block';
@@ -3862,6 +3975,12 @@ body { overflow-x: hidden; }
             window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
         }
     </script>
+    <div id="barraPreco" class="no-print" onclick="verResumo()" role="button" aria-label="Ver resumo do preço">
+        <div style="flex:1;"><small>Preço final</small><strong id="bpPreco" style="color:var(--accent);">R$ 0,00</strong></div>
+        <div style="flex:1;"><small>Lucro</small><strong id="bpLucro" style="color:var(--success);">R$ 0,00</strong></div>
+        <div id="bpVia" class="via-badge via-gray">—</div>
+        <span style="color:var(--text-muted); font-size:12px;">Ver ▴</span>
+    </div>
     <button id="btnMenu" class="no-print" onclick="voltarAoMenu()" aria-label="Voltar ao menu">☰ Menu</button>
 </body>
 </html>
