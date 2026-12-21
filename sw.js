@@ -1,7 +1,7 @@
 // Guarda os arquivos do sistema no aparelho, para abrir rápido e funcionar como app.
 // Os DADOS não passam por aqui: continuam indo direto para o Firebase.
 // Ao mudar a lista abaixo, aumente o número da versão.
-const VERSAO = 'cia-3d-v4';
+const VERSAO = 'cia-3d-v6';
 
 const ARQUIVOS_DO_SITE = [
     './',
@@ -10,7 +10,19 @@ const ARQUIVOS_DO_SITE = [
     'wmremove-transformed__3_-removebg-preview.png',
     'logo-claro.png',
     'icon-192.png',
-    'icon-512.png'
+    'icon-512.png',
+    'css/estilo.css',
+    'js/base.js',
+    'js/ajustes.js',
+    'js/orcamento.js',
+    'js/estoque.js',
+    'js/fila.js',
+    'js/encomendas.js',
+    'js/caixa.js',
+    'js/etiquetas.js',
+    'js/inicio.js',
+    'js/libs/qrcode.js',
+    'js/libs/jsQR.js'
 ];
 
 // Bibliotecas com versão fixa: nunca mudam, então podem vir direto do aparelho.
