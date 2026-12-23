@@ -192,6 +192,7 @@
             <button class="tab-btn" id="btn-tab-estoque" onclick="abrirAba('tab-estoque')">📦 Estoque <span class="badge" id="badge-filamento" style="display:none;" title="">⚠️</span></button>
             <button class="tab-btn" id="btn-tab-fila" onclick="abrirAba('tab-fila')">📋 Fila <span class="badge" id="badge-fila">0</span></button>
             <button class="tab-btn" id="btn-tab-encomendas" onclick="abrirAba('tab-encomendas')">🤝 Encomendas <span class="badge" id="badge-encomendas" style="display:none;"></span></button>
+            <button class="tab-btn" id="btn-tab-loja" onclick="abrirAba('tab-loja')">🛍️ Loja <span class="badge" id="badge-loja" style="display:none;"></span></button>
             <button class="tab-btn" id="btn-tab-clientes" onclick="abrirAba('tab-clientes')">👥 Clientes</button>
             <button class="tab-btn" id="btn-tab-caixa" onclick="abrirAba('tab-caixa')">📊 Caixa</button>
             <button class="tab-btn" id="btn-tab-config" onclick="abrirAba('tab-config')">⚙️ Ajustes</button>
@@ -361,7 +362,7 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Foto do produto (aparece na Venda rápida)</label>
+                        <label>Foto do produto (aparece na Venda rápida e na loja online)</label>
                         <div class="campo-foto">
                             <img id="estFotoPrevia" alt="" style="display:none; width:52px; height:52px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
                             <input type="file" id="estFoto" accept="image/*" onchange="processarFotoEstoque(event)">
@@ -369,6 +370,15 @@
                             <span class="foto-nome" id="estFotoNome">Nenhuma foto escolhida</span>
                         </div>
                     </div>
+                    <details class="mais-opcoes" id="opcoesLoja">
+                        <summary>🛍️ Como aparece na loja online</summary>
+                        <div class="checkbox-group"><input type="checkbox" id="estNaLoja" checked><label for="estNaLoja" style="margin:0;">Mostrar este produto na loja</label></div>
+                        <div class="form-row">
+                            <div class="form-group"><label for="estCategoria">Categoria (vira um filtro na loja)</label><input type="text" id="estCategoria" list="listaCategorias" placeholder="Ex: Decoração"><datalist id="listaCategorias"></datalist></div>
+                            <div class="form-group"><label for="estCaixa">Caixa de envio (para calcular o frete)</label><select id="estCaixa"><option value="P">P - pequena</option><option value="M" selected>M - média</option><option value="G">G - grande</option></select></div>
+                        </div>
+                        <div class="form-group"><label for="estDescricao">Descrição para o cliente</label><textarea id="estDescricao" rows="3" maxlength="600" placeholder="Ex: Tamanho, acabamento, o que acompanha" style="width:100%; box-sizing:border-box; background:#2a2a2a; border:1px solid var(--border); color:var(--text-main); padding:10px; border-radius:6px; font:inherit; font-size:15px;"></textarea></div>
+                    </details>
                     <button class="btn-salvar" id="btnSalvarVariante" onclick="salvarVarianteEstoque()" style="margin-top: 15px;">➕ Adicionar ao Estoque (SKU Automático)</button>
                     <button class="btn-cancelar" id="btnCancelarVariante" onclick="cancelarEdicaoVariante()">❌ Cancelar Edição</button>
                 </div>
@@ -718,6 +728,43 @@
         </div>
 
         <!-- ABA: Clientes -->
+        <div id="tab-loja" class="tab-content">
+            <details class="dica" data-dica="tab-loja"><summary>💡 Como funciona: Loja online</summary><ol><li>Os produtos do <strong>Estoque</strong> com preço aparecem na loja sozinhos. O <strong>custo nunca aparece</strong>.</li><li>Quando alguém compra, a peça fica <strong>reservada</strong>. Se não pagar em cerca de 40 minutos, ela volta ao estoque.</li><li>Pagamento aprovado: a venda entra no <strong>Caixa</strong> sozinha e o pedido aparece aqui para você preparar.</li><li>Para devolver dinheiro, use o app do <strong>Mercado Pago</strong>: o sistema tira a venda do Caixa e devolve a peça ao estoque.</li></ol></details>
+            <div class="card">
+                <h2>🧾 Pedidos do site</h2>
+                <div class="form-row" id="filtrosPedidos" style="gap:8px; margin-bottom:12px;"></div>
+                <div id="listaPedidos"></div>
+            </div>
+            <div class="card" style="margin-top:20px;">
+                <h2>⚙️ Configurar a loja</h2>
+                <div class="checkbox-group"><input type="checkbox" id="lojaAberta"><label for="lojaAberta" style="margin:0;">Loja aberta para compras</label></div>
+                <div class="form-group"><label for="lojaAviso">Aviso no topo da loja (deixe vazio para não mostrar)</label><input type="text" id="lojaAviso" maxlength="140" placeholder="Ex: Voltamos das férias em 10/01"></div>
+                <div class="form-row">
+                    <div class="form-group"><label for="lojaWhats">WhatsApp de atendimento</label><input type="tel" id="lojaWhats"></div>
+                    <div class="form-group"><label for="lojaInsta">Instagram (sem @)</label><input type="text" id="lojaInsta" autocapitalize="off"></div>
+                </div>
+                <h3 style="font-size:15px; margin:16px 0 8px;">🎪 Feiras para retirada</h3>
+                <p style="color:var(--text-muted); font-size:13px; margin:0 0 8px;">Deixe vazio o dia em que não há feira. 25/12 e 01/01 já ficam de fora.</p>
+                <div class="form-row" id="lojaFeiras"></div>
+                <div class="form-group"><label for="lojaHora">A partir de que horas</label><input type="text" id="lojaHora" placeholder="18h"></div>
+                <h3 style="font-size:15px; margin:16px 0 8px;">📦 Envio pelos Correios</h3>
+                <div class="form-row">
+                    <div class="form-group"><label for="lojaCep">CEP de onde sai (não aparece na loja)</label><input type="text" inputmode="numeric" id="lojaCep" placeholder="00000-000"></div>
+                    <div class="form-group"><label for="lojaPreparo">Dias úteis para preparar</label><input type="number" inputmode="numeric" id="lojaPreparo" min="0" max="30"></div>
+                </div>
+                <p style="color:var(--text-muted); font-size:13px; margin:0 0 8px;">Caixas de envio, já com a embalagem. Confira as medidas: o frete é calculado com elas.</p>
+                <div id="lojaCaixas"></div>
+                <h3 style="font-size:15px; margin:16px 0 8px;">📄 Identificação do vendedor</h3>
+                <p style="color:var(--text-muted); font-size:13px; margin:0 0 8px;">A lei do comércio eletrônico pede nome, CPF ou CNPJ e endereço no site. Aparece no fim da loja.</p>
+                <div class="form-row">
+                    <div class="form-group"><label for="lojaNome">Nome ou razão social</label><input type="text" id="lojaNome"></div>
+                    <div class="form-group"><label for="lojaDoc">CPF ou CNPJ</label><input type="text" id="lojaDoc"></div>
+                </div>
+                <div class="form-group"><label for="lojaEndereco">Endereço para contato</label><input type="text" id="lojaEndereco"></div>
+                <button class="btn-salvar" id="btnSalvarLoja" onclick="salvarConfigLoja()">💾 Salvar configurações da loja</button>
+            </div>
+        </div>
+
         <div id="tab-clientes" class="tab-content">
             <details class="dica" data-dica="tab-clientes"><summary>💡 Como funciona: Clientes: seus contatos</summary><ol><li>Os clientes são cadastrados automaticamente quando você cria uma encomenda.</li><li>Toque no WhatsApp ou no Instagram para abrir a conversa ou o perfil.</li><li><strong>🤝 Encomenda</strong> abre uma nova encomenda já preenchida para o cliente.</li></ol></details>
             <div class="card" style="margin-bottom:20px;" id="cardFormCliente">
@@ -872,6 +919,7 @@
     <script src="js/encomendas.js"></script>
     <script src="js/caixa.js"></script>
     <script src="js/etiquetas.js"></script>
+    <script src="js/loja.js"></script>
     <script src="js/inicio.js"></script>
         <div id="barraPreco" class="no-print" onclick="verResumo()" role="button" aria-label="Ver resumo do preço">
         <div style="flex:1;"><small>Preço final</small><strong id="bpPreco" style="color:var(--accent);">R$ 0,00</strong></div>

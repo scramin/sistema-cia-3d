@@ -27,11 +27,14 @@ function salvarVarianteEstoque() {
     if (isNaN(qtd) || qtd < 0) { avisar("Insira uma quantidade inicial válida."); return; }
     if (custo !== null && (isNaN(custo) || custo < 0)) { avisar("Insira um custo de produção válido ou deixe em branco."); return; }
 
+    if (fotoAindaProcessando()) return;
+
     if (window.skuEditando) {
         const sku = window.skuEditando;
         if (!window.estoqueSalvo.some(i => i.sku === sku)) { avisar('Este produto foi excluído.'); cancelarEdicaoVariante(); return; }
         const upd = { [`estoque/${sku}/nome`]: nome, [`estoque/${sku}/material`]: material, [`estoque/${sku}/cor`]: cor, [`estoque/${sku}/preco`]: preco, [`estoque/${sku}/stock`]: qtd, [`estoque/${sku}/custo`]: custo };
-        if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; upd[`estoque/${sku}/fotoEm`] = Date.now(); }
+        Object.entries(camposLojaDoProduto()).forEach(([k, v]) => { upd[`estoque/${sku}/${k}`] = v; });
+        if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; upd[`estoque/${sku}/fotoEm`] = Date.now(); upd[`imagens/loja/${sku}`] = window.fotoLojaBase64; upd[`estoque/${sku}/fotoLojaEm`] = window.fotoLojaBase64 ? Date.now() : null; }
         gravarComTrava('btnSalvarVariante', upd, () => {
             cancelarEdicaoVariante();
             avisar(`Produto SKU ${sku} atualizado!`);
@@ -49,8 +52,9 @@ function salvarVarianteEstoque() {
         stock: qtd
     };
     if (custo !== null) novaVariante.custo = custo;
+    Object.entries(camposLojaDoProduto()).forEach(([k, v]) => { if (v !== null) novaVariante[k] = v; });
     const upd = { ['estoque/' + sku]: novaVariante };
-    if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; novaVariante.fotoEm = Date.now(); }
+    if (window.fotoEstoqueBase64) { upd[`imagens/estoque/${sku}`] = window.fotoEstoqueBase64; novaVariante.fotoEm = Date.now(); if (window.fotoLojaBase64) { upd[`imagens/loja/${sku}`] = window.fotoLojaBase64; novaVariante.fotoLojaEm = Date.now(); } }
 
     gravarComTrava('btnSalvarVariante', upd, () => {
         cancelarEdicaoVariante();
@@ -76,6 +80,7 @@ function editarVariante(sku) {
     document.getElementById('estPreco').value = item.preco;
     document.getElementById('estCusto').value = typeof item.custo === 'number' ? item.custo : '';
     document.getElementById('estQtd').value = Number(item.stock) || 0;
+    preencherCamposLoja(item);
     document.getElementById('tituloVariante').textContent = `✏️ Editando SKU ${sku}`;
     document.getElementById('rotuloQtdVariante').textContent = 'Estoque atual (contagem)';
     document.getElementById('btnSalvarVariante').innerHTML = '🔄 Atualizar Produto';
@@ -88,6 +93,7 @@ function cancelarEdicaoVariante() {
     window.skuEditando = null;
     ['estNome', 'estCor', 'estPreco', 'estCusto'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('estQtd').value = '1';
+    preencherCamposLoja({});
     document.getElementById('estMaterial').selectedIndex = 0;
     document.getElementById('tituloVariante').textContent = '📦 Cadastrar Variante / Produto';
     document.getElementById('rotuloQtdVariante').textContent = 'Qtd. Inicial Pronta';
@@ -106,7 +112,7 @@ function ajustarEstoque(sku, delta) {
 function excluirVariante(sku) {
     if (confirm(`Deseja excluir a variante SKU ${sku} do estoque?`)) {
         if (window.skuEditando === sku) cancelarEdicaoVariante();
-        db.ref().update({ ['estoque/' + sku]: null, ['imagens/estoque/' + sku]: null }).catch(err => avisar('Erro ao excluir: ' + err.message));
+        db.ref().update({ ['estoque/' + sku]: null, ['imagens/estoque/' + sku]: null, ['imagens/loja/' + sku]: null }).catch(err => avisar('Erro ao excluir: ' + err.message));
     }
 }
 
@@ -141,7 +147,7 @@ function renderizarEstoque() {
                 <td>${miniaturaProduto(i, 36)}<strong>${esc(i.nome)}</strong></td>
                 <td>${esc(i.material)} - ${esc(i.cor)}</td>
                 <td>${formatarMoeda(i.preco)}${typeof i.custo === 'number' ? `<div style="font-size:11px; color:var(--text-muted);">Custo ${formatarMoeda(i.custo)}${i.preco > 0 ? ` · Margem ${Math.round((i.preco - i.custo) / i.preco * 100)}%` : ''}</div>` : ''}</td>
-                <td><span style="font-size:16px; font-weight:bold; color:${i.stock <= 0 ? 'var(--danger)' : (i.stock <= window.config.estoqueMinimo ? 'var(--warning)' : 'var(--success)')};">${i.stock} un.</span></td>
+                <td><span style="font-size:16px; font-weight:bold; color:${i.stock <= 0 ? 'var(--danger)' : (i.stock <= window.config.estoqueMinimo ? 'var(--warning)' : 'var(--success)')};">${i.stock} un.</span>${avisoReserva(i)}</td>
                 <td style="text-align:center;">
                     <button onclick="ajustarEstoque('${i.sku}', 1)" aria-label="Somar uma unidade" style="background:#444; color:white; min-width:34px; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">+</button>
                     <button onclick="ajustarEstoque('${i.sku}', -1)" aria-label="Tirar uma unidade" style="background:#444; color:white; min-width:34px; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; margin-right:4px;">-</button>
@@ -409,8 +415,10 @@ function renderizarRankingVendas() {
 }
 
 // --- FOTOS DOS PRODUTOS ---
-// Ficam em imagens/estoque/{sku} (pequenas, 300 px) e só são baixadas quando aparecem na tela.
+// Ficam em imagens/estoque/{sku} (pequenas, 480 px) e só são baixadas quando aparecem na tela.
+// A versão maior, em imagens/loja/{sku}, é usada só na loja online.
 window.fotoEstoqueBase64 = null;
+window.fotoLojaBase64 = null;
 
 function definirFotoEstoque(dados, rotulo) {
     window.fotoEstoqueBase64 = dados;
@@ -422,11 +430,16 @@ function definirFotoEstoque(dados, rotulo) {
 }
 
 function processarFotoEstoque(evento) {
-    carregarFotoDoCampo(evento, 300, dados => { if (dados) definirFotoEstoque(dados, evento.target.files[0]?.name); });
+    // Duas versões: uma pequena, para as listas, e uma maior, para o cliente ver de perto na loja.
+    carregarFotoDoCampo(evento, 480, dados => { if (dados) definirFotoEstoque(dados, evento.target.files[0]?.name); });
+    const arquivo = evento.target.files[0]; if (!arquivo) return;
+    window.fotosProcessando++;
+    reduzirImagem(arquivo, 1100).then(d => { if (evento.target.files[0] === arquivo) window.fotoLojaBase64 = d; }).catch(() => {}).finally(() => { window.fotosProcessando--; });
 }
 
 function limparFotoEstoque() {
     window.fotoEstoqueBase64 = null;
+    window.fotoLojaBase64 = null;
     document.getElementById('estFoto').value = '';
     definirFotoEstoque(null);
 }

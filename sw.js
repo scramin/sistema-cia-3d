@@ -1,7 +1,7 @@
 // Guarda os arquivos do sistema no aparelho, para abrir rápido e funcionar como app.
 // Os DADOS não passam por aqui: continuam indo direto para o Firebase.
 // Ao mudar a lista abaixo, aumente o número da versão.
-const VERSAO = 'cia-3d-v6';
+const VERSAO = 'cia-3d-v7';
 
 const ARQUIVOS_DO_SITE = [
     './',
@@ -20,6 +20,7 @@ const ARQUIVOS_DO_SITE = [
     'js/encomendas.js',
     'js/caixa.js',
     'js/etiquetas.js',
+    'js/loja.js',
     'js/inicio.js',
     'js/libs/qrcode.js',
     'js/libs/jsQR.js'

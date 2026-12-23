@@ -194,6 +194,8 @@ function iniciarOuvintesFirebase() {
         if (document.activeElement !== campo) campo.value = snap.val() || '';
     });
 
+    if (!window.modoAjudante) iniciarOuvintesLoja();
+
     db.ref('estoque').on('value', snap => {
         marcarCarregado('estoque');
         const data = snap.val();
@@ -379,6 +381,7 @@ function abrirAba(abaId) {
     document.getElementById('btn-' + abaId).classList.add('active');
     atualizarBarraPreco();
     if (abaId === 'tab-encomendas') renderizarEncomendas();
+    if (abaId === 'tab-loja') renderizarPedidosLoja();
     if (abaId === 'tab-caixa') {
         const campoDataCaixa = document.getElementById('caixaData');
         if (campoDataCaixa && !campoDataCaixa.value) campoDataCaixa.value = obterDataLocalISO();
